@@ -1,0 +1,58 @@
+{
+ "01 left leg": {
+  "hours": 2.76,
+  "grams": 46.6,
+  "support_g": 0.0,
+  "parts": [
+   "L_hiproll_servo_mount",
+   "L_hiproll_rear_support",
+   "L_thigh_yoke",
+   "L_thigh_side",
+   "L_shank_yoke",
+   "L_shank_side",
+   "L_foot_inner_bracket",
+   "L_foot_outer_bracket"
+  ]
+ },
+ "02 right leg": {
+  "hours": 3.26,
+  "grams": 53.3,
+  "support_g": 0.0,
+  "parts": [
+   "R_hip_casing",
+   "R_hiproll_servo_mount",
+   "R_hiproll_rear_support",
+   "R_thigh_yoke",
+   "R_thigh_side",
+   "R_shank_yoke",
+   "R_shank_side",
+   "R_foot_inner_bracket",
+   "R_foot_outer_bracket"
+  ]
+ },
+ "03 soles": {
+  "hours": 0.78,
+  "grams": 21.0,
+  "support_g": 0.0,
+  "parts": [
+   "L_foot_sole",
+   "R_foot_sole"
+  ]
+ },
+ "04 base": {
+  "hours": 0.8,
+  "grams": 23.3,
+  "support_g": 0.0,
+  "parts": [
+   "base_plate"
+  ]
+ },
+ "05 L hip casing (spare)": {
+  "hours": 0.52,
+  "grams": 6.8,
+  "support_g": 0.0,
+  "parts": [
+   "L_hip_casing"
+  ]
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "01 overnight": {
+  "hours": 9.15,
+  "grams": 149.2,
+  "support_g": 1.61,
+  "parts": [
+   "base_plate",
+   "L_foot",
+   "R_foot",
+   "L_hiproll_servo_mount",
+   "R_hiproll_servo_mount",
+   "L_hiproll_rear_support",
+   "R_hiproll_rear_support",
+   "L_hip_casing",
+   "R_hip_casing",
+   "L_thigh_side",
+   "R_thigh_side",
+   "L_thigh_yoke",
+   "R_thigh_yoke",
+   "L_shank_yoke",
+   "R_shank_yoke"
+  ]
+ },
+ "02 shanks MG996R (watch)": {
+  "hours": 2.87,
+  "grams": 43.6,
+  "support_g": 0.0,
+  "parts": [
+   "L_shank_side",
+   "R_shank_side"
+  ]
+ }
+}

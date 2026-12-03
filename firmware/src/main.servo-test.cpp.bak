@@ -1,0 +1,40 @@
+#include <Arduino.h>
+#include <ESP32Servo.h>      // on an Arduino Uno/Nano: #include <Servo.h> instead
+
+Servo sv;
+const int PIN = 12;            // signal pin
+const float US_PER_DEG = 11.1; // MG90S approx
+const int CENTER_US = 1500;    // firmware 0
+const float LIM = 46.5;
+float cur = 0;
+
+void go(float deg) {
+  deg = constrain(deg, -LIM, LIM);
+  sv.writeMicroseconds(CENTER_US + deg * US_PER_DEG);
+  cur = deg;
+}
+
+void ramp(float to, int msPerDeg) {
+  to = constrain(to, -LIM, LIM);
+  float step = (to > cur) ? 0.5 : -0.5;
+  while (fabs(to - cur) > 0.5) { go(cur + step); delay(msPerDeg / 2); }
+  go(to);
+}
+
+void setup() {
+  Serial.begin(115200);
+  sv.setPeriodHertz(50);       // delete this line on a Uno
+  sv.attach(PIN, 500, 2500);
+  go(0);
+  Serial.println("c=centre  s=sweep x3  f=fast sweep  or type an angle");
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  String in = Serial.readStringUntil('\n'); in.trim();
+  if (in == "c") ramp(0, 20);
+  else if (in == "s") { for (int i = 0; i < 3; i++) { ramp(LIM, 30); delay(500); ramp(-LIM, 30); delay(500); } ramp(0, 30); }
+  else if (in == "f") { for (int i = 0; i < 3; i++) { ramp(LIM, 8);  delay(300); ramp(-LIM, 8);  delay(300); } ramp(0, 8); }
+  else if (in.length()) ramp(in.toFloat(), 20);
+  Serial.print("at "); Serial.println(cur);
+}

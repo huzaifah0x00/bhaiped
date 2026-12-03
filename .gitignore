@@ -1,0 +1,8 @@
+__pycache__/
+.pio/
+.vscode/
+/team-shared/
+**/from-chat/
+/print/timelapse/*.mp4
+result.json
+/00000.log

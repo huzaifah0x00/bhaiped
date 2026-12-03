@@ -1,0 +1,93 @@
+<div id="bhaiped-part-masses">
+  <style>
+    #bhaiped-part-masses { container-type: inline-size; }
+    #bhaiped-part-masses .mass-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; gap: calc(var(--font-size-base) * 1.5); }
+    #bhaiped-part-masses .mass-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5em 1em; flex-wrap: wrap; margin-bottom: calc(var(--font-size-base) * 1); }
+    #bhaiped-part-masses .mass-figure { margin: 0; justify-self: center; }
+    #bhaiped-part-masses .mass-figure svg { display: block; }
+    #bhaiped-part-masses .sides { display: flex; justify-content: space-between; padding-inline: 2em; }
+    #bhaiped-part-masses .pelvis { --region: var(--viz-series-1); }
+    #bhaiped-part-masses .hip { --region: var(--viz-series-2); }
+    #bhaiped-part-masses .thigh { --region: var(--viz-series-3); }
+    #bhaiped-part-masses .shank { --region: var(--viz-series-4); }
+    #bhaiped-part-masses .foot { --region: var(--viz-series-5); }
+    #bhaiped-part-masses .robot-geometry path { fill: color-mix(in srgb, var(--region) 30%, var(--background)); stroke: color-mix(in srgb, var(--region) 62%, var(--foreground)); stroke-width: .85; stroke-linejoin: round; fill-rule: evenodd; }
+    #bhaiped-part-masses .robot-geometry .servo { fill: color-mix(in srgb, var(--region) 43%, color-mix(in srgb, var(--foreground) 20%, var(--background))); }
+    #bhaiped-part-masses .region-label { display: inline-flex; align-items: center; gap: .55em; }
+    #bhaiped-part-masses .region-label::before { content: ""; display: inline-block; width: .65em; height: .65em; background: var(--region); border-radius: 50%; }
+    #bhaiped-part-masses .part-name { font-weight: 400; padding-inline-start: 1.65em; }
+    #bhaiped-part-masses .shared { color: var(--muted-foreground); }
+    @container (max-width: 510px) {
+      #bhaiped-part-masses .mass-layout { grid-template-columns: minmax(0, 1fr); gap: calc(var(--font-size-base) * 1); }
+    }
+  </style>
+  <div class="mass-heading">
+    <h1>Bhai-ped v6 ankle-roll v3</h1>
+    <span class="tabular-nums">521.9 g modeled total</span>
+  </div>
+  <div class="mass-layout">
+    <figure class="mass-figure">
+      <div class="sides text-small text-muted" aria-hidden="true"><span>Left</span><span>Right</span></div>
+      <svg class="robot-geometry" width="190" height="255" viewBox="0 0 190 255" role="img" aria-label="Rear three-quarter view of the biped. From top to bottom, colors match the pelvis, hip-roll links, thighs, shanks and feet in the mass table.">
+        <path class="foot print" d="M34.5,194.7L36.5,194.9L42.2,191.6L45.7,191.8L45.7,195.1L47.2,198.8L46.5,202.4L44.7,202.6L43.3,202.0L40.7,199.6L37.9,199.2L33.4,201.3L32.7,202.0L30.9,213.8L8.8,225.6L8.0,226.6L8.3,230.1L10.2,231.1L13.5,231.6L58.0,236.5L64.1,236.3L68.4,235.1L109.0,213.4L109.8,212.4L109.8,209.3L107.6,207.9L86.5,205.4L80.4,167.6L78.6,164.1L76.4,162.7L65.6,161.6L60.2,164.2L58.6,166.3L56.4,179.5L56.6,180.6L58.0,181.5L64.4,181.5L66.7,182.7L68.8,186.1L68.8,188.8L67.8,190.7L58.8,188.9L55.0,190.9L54.2,194.2L51.5,177.0L50.7,175.4L48.4,173.1L47.0,172.4L43.9,172.1L37.4,175.3L35.6,177.7L33.1,192.7L33.3,193.9Z"/>
+        <path class="foot horn" d="M39.3,193.6L38.2,195.1L37.8,198.7L39.3,201.5L39.3,206.1L41.2,217.2L43.6,218.4L46.4,216.5L48.0,206.4L48.1,201.8L49.9,197.6L49.2,194.9L48.1,193.5L48.0,189.3L46.3,178.6L44.3,177.0L41.1,178.7L39.3,189.0Z M43.6,198.7L42.7,197.0L43.1,196.4L44.3,196.7L44.9,198.1L44.4,198.9Z"/>
+        <path class="shank print" d="M15.6,105.4L13.8,110.4L16.6,110.7L16.3,116.1L13.4,117.1L13.4,127.6L14.7,131.4L16.9,133.2L18.1,133.6L44.3,139.4L45.8,140.2L47.0,142.2L45.3,143.1L45.3,150.1L48.2,150.4L40.2,154.6L39.2,155.9L39.2,208.6L39.5,209.4L41.1,210.4L48.9,211.3L56.4,207.2L57.5,208.6L54.6,210.1L54.6,211.9L62.9,212.7L76.4,205.6L77.1,204.1L77.0,151.8L76.4,150.6L75.2,150.1L60.8,148.5L60.8,114.6L59.9,109.7L58.6,108.2L53.2,107.6L52.4,108.0L50.8,110.0L49.7,113.4L49.2,117.3L50.1,122.8L50.1,132.5L28.9,127.8L27.0,126.8L25.3,124.1L25.2,109.1L23.8,105.1L23.0,104.6L17.2,104.0Z M20.1,113.5L20.6,110.7L21.1,109.5L21.1,113.5Z"/>
+        <path class="shank servo" d="M40.8,156.3L40.8,162.6L38.2,164.0L38.2,170.7L37.6,171.0L38.0,190.8L37.1,195.3L38.2,199.9L38.2,204.7L40.8,204.9L40.8,210.3L41.2,210.7L43.9,210.9L45.0,210.3L44.2,207.7L44.6,206.6L45.1,206.6L46.0,206.9L46.9,208.1L46.8,209.6L46.0,210.8L46.4,211.3L53.4,212.0L54.7,211.1L53.7,209.3L54.1,207.8L54.6,207.6L55.6,207.9L56.4,209.2L55.7,212.1L58.6,212.6L59.8,211.8L62.3,212.0L62.4,205.5L63.2,205.2L63.3,203.6L71.8,199.4L72.2,197.1L71.8,158.0L52.3,155.9L51.6,156.3L47.5,155.8L46.3,156.5L46.0,156.8L47.0,159.0L45.3,160.0L44.2,158.2L45.1,156.3L44.9,155.7L42.2,155.3Z"/>
+        <path class="shank horn" d="M16.5,110.3L11.1,114.2L10.9,116.6L11.6,117.4L13.6,117.6L17.9,115.7L22.1,115.9L23.0,112.8L25.9,110.9L26.4,109.9L26.4,107.6L25.8,107.0L24.1,106.8L19.4,108.9L17.2,108.8Z"/>
+        <path class="thigh print" d="M33.2,52.0L32.9,56.6L28.7,58.3L28.7,125.4L29.4,127.5L33.5,128.0L38.5,125.3L39.0,124.2L48.2,125.2L55.1,121.5L55.1,119.9L57.1,120.1L57.9,119.5L58.5,118.3L58.8,116.6L58.5,113.5L57.9,112.9L55.1,112.6L55.1,95.5L40.6,93.7L45.1,91.2L44.8,84.6L67.2,83.8L76.1,78.8L77.4,75.3L77.4,56.2L76.6,51.2L75.2,49.8L70.6,49.3L69.0,50.6L68.2,52.0L66.8,57.1L66.8,76.4L43.9,77.1L39.4,79.0L39.4,68.0L41.7,66.6L41.6,50.1L40.2,46.1L39.5,45.6L32.9,44.8L31.4,45.7L30.0,48.1L29.1,51.5Z M37.8,54.8L36.6,54.7L37.7,50.6L38.0,52.7Z"/>
+        <path class="thigh servo" d="M18.1,113.3L18.7,114.7L20.4,115.0L21.0,117.9L22.1,118.8L25.7,119.3L25.9,120.7L27.4,120.8L27.7,125.7L29.7,125.9L32.5,124.5L34.6,123.2L34.8,121.5L44.3,122.7L44.3,124.5L45.2,124.5L46.1,124.0L46.1,122.8L46.9,123.0L47.2,122.9L52.2,120.1L52.2,97.6L34.8,95.5L34.6,90.6L32.3,90.4L27.4,93.1L27.4,97.0L25.7,97.8L25.7,103.9L23.1,103.6L22.4,104.1L20.9,110.0L18.8,110.2Z"/>
+        <path class="thigh horn" d="M28.0,55.2L27.3,57.1L28.2,58.7L30.2,58.9L34.8,56.9L38.2,57.4L39.5,55.4L39.7,54.0L42.6,52.2L43.1,50.9L43.0,48.7L40.6,48.1L36.2,50.0L34.9,50.0Z"/>
+        <path class="hip print" d="M43.4,49.8L43.4,66.0L62.8,68.1L80.1,58.9L80.1,53.7L78.5,53.6L78.5,48.7L80.1,47.9L80.1,42.7L68.1,41.4L66.6,42.2L64.0,42.0L64.6,41.0L60.6,40.6Z"/>
+        <path class="hip servo" d="M35.1,51.9L34.8,54.0L35.1,55.7L37.0,56.2L38.1,59.8L41.9,60.4L42.2,63.2L44.4,63.4L46.3,62.4L63.7,64.3L73.4,59.1L73.2,46.9L58.6,45.4L58.0,45.2L58.0,44.2L55.7,43.9L53.9,44.8L52.1,44.6L45.1,48.4L39.3,48.0L37.5,51.2L36.0,51.1Z"/>
+        <path class="hip horn" d="M49.4,50.3L63.2,53.0L63.3,56.6L63.9,57.9L67.1,57.3L67.6,53.4L80.6,53.7L81.8,53.2L82.9,51.3L81.8,49.4L67.6,46.5L67.6,43.1L66.9,42.2L63.6,41.5L63.2,46.1L49.8,45.9L47.3,48.1Z"/>
+        <path class="foot print" d="M81.0,233.5L80.2,234.5L80.2,237.5L81.3,238.5L83.9,239.3L128.1,244.3L134.3,244.4L138.0,243.9L140.6,243.1L181.2,221.3L182.0,220.3L182.0,217.3L181.0,216.3L178.3,215.5L150.2,212.3L147.9,199.1L146.8,198.5L138.5,198.5L135.3,196.3L134.2,193.9L134.2,191.3L135.1,189.3L142.0,190.7L146.3,188.3L146.5,187.3L144.3,173.6L142.9,171.3L140.5,169.7L129.8,168.5L124.4,171.2L123.6,172.1L122.6,174.3L121.4,181.7L119.2,180.3L116.1,180.0L109.6,183.2L107.9,185.6L102.0,222.3Z M114.5,209.3L112.7,206.9L112.2,205.5L112.2,202.6L114.2,199.6L117.0,199.5L117.9,199.8L117.9,202.2L116.5,210.4Z"/>
+        <path class="foot horn" d="M111.5,209.5L111.5,214.1L113.1,224.5L114.4,226.0L116.3,226.2L118.4,224.9L120.4,209.8L121.9,206.1L121.7,203.3L120.3,201.5L118.5,186.5L117.2,185.2L115.5,185.1L113.3,186.6L111.5,196.9L111.5,201.5L110.4,202.9L109.9,205.4L110.5,207.9Z M116.1,207.0L115.0,205.3L115.3,204.4L116.5,204.5L117.0,206.2Z"/>
+        <path class="shank print" d="M120.5,157.3L110.4,162.9L110.0,164.1L110.2,216.8L111.9,218.2L119.8,219.1L125.5,216.0L125.5,219.7L134.2,220.4L147.2,213.4L147.9,211.9L147.9,195.4L148.3,193.2L147.9,190.7L147.9,159.6L147.2,158.4L146.0,157.9L134.2,156.5L135.9,155.6L135.9,148.9L157.6,148.6L166.5,143.6L167.9,140.1L167.9,129.6L165.0,129.3L164.8,124.2L167.5,123.3L166.4,120.8L165.7,120.3L159.9,119.7L158.2,121.0L157.5,122.3L156.1,127.8L156.0,142.1L135.9,142.1L131.2,144.0L131.2,128.6L132.1,123.0L131.4,117.9L130.1,116.1L124.3,115.5L123.5,115.9L121.4,119.8L120.6,123.7Z"/>
+        <path class="shank servo" d="M109.8,179.0L110.2,198.7L109.2,203.3L110.3,207.6L110.3,212.6L113.0,212.9L113.1,218.4L116.1,218.9L117.2,218.2L116.4,215.6L116.6,214.7L117.3,214.5L118.6,215.2L119.1,216.0L119.0,217.5L118.4,218.2L118.2,218.6L118.6,219.2L125.9,219.7L126.9,219.1L125.9,217.2L126.0,216.2L126.8,215.5L127.7,215.9L128.7,217.1L128.7,218.1L127.8,219.6L128.0,220.2L130.8,220.5L132.0,219.8L134.6,219.9L134.6,213.4L135.3,213.1L135.4,211.5L144.0,207.4L144.0,166.0L124.6,163.9L123.7,164.3L119.5,163.8L118.2,164.8L119.2,166.9L117.5,167.9L116.4,166.1L117.2,163.6L114.4,163.2L113.0,164.1L113.0,170.5L110.3,171.9L110.3,178.7Z"/>
+        <path class="shank horn" d="M154.5,131.7L155.4,133.2L157.2,133.5L161.7,131.5L163.7,131.8L164.8,129.9L169.7,126.7L170.4,124.0L169.7,122.8L167.7,122.7L163.1,124.7L159.6,124.2L158.6,125.7L158.2,127.6L155.4,129.4Z"/>
+        <path class="thigh print" d="M104.3,59.5L103.8,63.5L103.8,82.6L105.1,86.4L108.4,88.7L135.1,95.3L136.6,96.1L137.9,98.2L136.1,99.6L136.1,104.3L133.0,104.0L126.2,107.7L126.2,120.4L123.7,120.4L122.4,123.7L123.1,127.2L126.2,127.7L126.2,133.8L141.8,135.5L141.8,138.4L142.7,140.0L146.6,140.4L151.3,137.9L152.1,136.9L152.5,134.5L152.5,67.4L148.4,66.9L148.3,62.7L152.2,61.0L151.3,58.6L149.9,57.7L143.4,57.1L141.8,58.4L140.5,61.3L139.6,67.2L139.6,81.8L141.8,83.1L141.8,87.5L117.4,81.4L116.0,80.6L114.9,79.2L114.5,77.5L114.6,60.6L113.7,55.3L112.3,53.9L107.7,53.4L106.8,53.9L105.3,56.1Z M143.7,68.6L143.5,64.5L143.6,64.1L144.7,64.2L144.2,67.2Z"/>
+        <path class="thigh servo" d="M129.1,131.8L135.1,132.6L135.2,134.5L137.0,134.0L137.0,132.8L146.5,133.9L146.6,138.7L148.8,139.0L153.8,136.3L153.9,133.3L158.5,133.6L159.8,132.1L160.4,130.3L161.8,130.5L162.5,130.0L163.1,128.2L163.0,126.2L162.2,125.4L160.9,125.3L159.7,121.8L159.4,119.1L158.7,118.6L155.5,118.1L155.5,108.8L153.9,108.5L153.8,103.8L151.5,103.5L149.4,104.6L146.6,106.2L146.5,107.8L134.2,106.4L129.0,109.2Z"/>
+        <path class="thigh horn" d="M138.7,67.0L138.0,68.7L138.7,70.8L140.5,71.1L145.8,68.8L147.6,68.8L147.9,67.7L153.1,64.3L153.6,63.3L153.6,61.0L153.1,60.5L151.1,60.3L146.7,62.1L143.5,62.0L141.8,63.3L141.7,65.0Z"/>
+        <path class="hip print" d="M106.4,58.9L105.8,63.0L106.4,64.8L107.5,65.1L107.5,73.0L127.0,75.2L144.2,65.9L144.2,61.4L142.7,61.3L142.7,55.1L144.2,54.2L144.2,49.8L140.3,49.3L138.8,50.1L136.2,49.9L136.7,49.0L124.8,47.6L107.5,56.9L107.5,57.7Z"/>
+        <path class="hip servo" d="M112.4,69.5L127.3,71.2L127.9,71.4L127.9,72.5L130.2,72.8L131.9,71.9L133.7,72.1L136.1,70.8L141.7,71.3L143.0,69.8L143.7,68.0L145.2,68.1L146.4,66.5L146.5,64.4L145.6,63.1L145.5,61.8L144.9,60.8L144.0,60.7L143.5,59.9L144.0,58.8L143.9,53.6L141.5,53.3L139.8,54.2L136.5,54.0L122.2,52.3L112.5,57.6Z"/>
+        <path class="hip horn" d="M121.1,58.1L135.4,61.0L135.5,64.5L138.9,64.9L139.7,64.5L139.8,61.3L152.8,61.6L154.0,61.2L154.5,59.8L154.0,57.3L139.8,54.5L139.7,50.8L138.1,50.1L135.4,51.0L135.4,54.0L122.0,53.8L121.2,54.3Z"/>
+        <path class="pelvis print" d="M38.2,33.3L38.5,61.4L40.2,65.0L43.1,67.6L44.9,68.2L48.5,68.2L53.4,65.7L55.8,63.0L56.7,59.4L56.4,57.4L55.2,54.5L55.2,37.5L55.7,36.3L57.3,35.4L59.8,35.7L59.8,56.2L93.0,59.9L98.3,57.1L98.3,39.9L110.4,41.2L110.6,69.3L112.3,73.0L113.7,74.4L117.2,76.2L119.0,76.3L122.4,75.3L127.0,72.5L128.7,69.2L128.9,67.3L128.1,63.7L155.0,66.7L160.2,64.0L160.2,28.5L166.3,25.2L166.3,22.1L61.4,10.6L27.1,29.0L27.1,32.1Z M47.0,61.5L45.6,59.1L45.9,56.4L47.9,57.3L49.3,59.7L49.0,62.3Z M87.8,41.7L87.8,51.9L70.3,50.0L70.3,39.8Z M118.0,64.3L120.1,65.2L121.2,66.7L121.7,68.6L121.2,70.3L119.2,69.4L118.0,67.9L117.7,66.0Z M149.3,58.7L132.6,56.9L132.6,46.7L149.3,48.5Z M149.3,34.3L149.3,42.2L137.2,40.8Z"/>
+        <path class="pelvis servo" d="M60.1,45.4L61.2,45.7L62.4,45.1L61.9,46.1L60.0,46.7L60.1,51.8L62.9,52.4L65.4,54.4L68.1,54.9L70.8,53.9L85.2,55.4L86.0,54.9L90.3,55.4L91.6,54.7L91.7,51.8L95.0,50.1L95.0,38.3L73.6,35.7L65.7,40.0L61.5,39.5L60.2,40.2Z M123.2,46.4L122.0,47.3L122.0,52.2L123.1,52.5L124.2,51.8L125.0,52.2L125.4,53.3L124.7,53.8L124.1,52.9L123.1,52.8L122.0,53.5L122.1,58.8L125.9,59.3L126.1,59.9L135.7,61.0L138.1,62.6L140.9,62.7L143.0,61.8L152.3,62.2L153.6,61.6L153.7,58.6L156.9,56.9L156.9,53.9L158.0,53.6L158.0,51.0L157.9,50.8L156.9,50.6L156.7,44.8L135.6,42.5L133.4,43.7L133.5,43.8L129.7,45.7L130.3,45.4L129.3,46.1L127.6,46.8L128.8,46.1L127.5,46.8Z"/>
+      </svg>
+    </figure>
+    <table class="table table-sm" aria-label="Mass of each modeled biped part">
+      <thead>
+        <tr><th scope="col">Part</th><th scope="col" class="text-end text-nowrap">Left (g)</th><th scope="col" class="text-end text-nowrap">Right (g)</th></tr>
+      </thead>
+      <tbody class="pelvis">
+        <tr><th scope="rowgroup" colspan="3"><span class="region-label">Pelvis</span></th></tr>
+        <tr><th scope="row" class="part-name">Base plate</th><td colspan="2" class="text-end tabular-nums"><span class="shared">Shared</span> 20.3</td></tr>
+        <tr><th scope="row" class="part-name">Hip-roll servo mount</th><td class="text-end tabular-nums">7.8</td><td class="text-end tabular-nums">8.0</td></tr>
+        <tr><th scope="row" class="part-name">Rear hip support</th><td class="text-end tabular-nums">2.7</td><td class="text-end tabular-nums">2.7</td></tr>
+        <tr><th scope="row" class="part-name">Hip-roll servo (MG90S)</th><td class="text-end tabular-nums">13.4</td><td class="text-end tabular-nums">13.4</td></tr>
+        <tr><th scope="row" class="part-name">Electronics (estimated)</th><td colspan="2" class="text-end tabular-nums"><span class="shared">Shared</span> 140.0</td></tr>
+      </tbody>
+      <tbody class="hip">
+        <tr><th scope="rowgroup" colspan="3"><span class="region-label">Hip-roll link</span></th></tr>
+        <tr><th scope="row" class="part-name">Hip casing</th><td class="text-end tabular-nums">6.2</td><td class="text-end tabular-nums">6.2</td></tr>
+        <tr><th scope="row" class="part-name">Hip-pitch servo (MG90S)</th><td class="text-end tabular-nums">13.4</td><td class="text-end tabular-nums">13.4</td></tr>
+      </tbody>
+      <tbody class="thigh">
+        <tr><th scope="rowgroup" colspan="3"><span class="region-label">Thigh</span></th></tr>
+        <tr><th scope="row" class="part-name">Thigh side</th><td class="text-end tabular-nums">5.9</td><td class="text-end tabular-nums">5.9</td></tr>
+        <tr><th scope="row" class="part-name">Thigh yoke</th><td class="text-end tabular-nums">4.3</td><td class="text-end tabular-nums">4.3</td></tr>
+        <tr><th scope="row" class="part-name">Knee servo (MG90S)</th><td class="text-end tabular-nums">13.4</td><td class="text-end tabular-nums">13.4</td></tr>
+      </tbody>
+      <tbody class="shank">
+        <tr><th scope="rowgroup" colspan="3"><span class="region-label">Shank</span></th></tr>
+        <tr><th scope="row" class="part-name">Shank side</th><td class="text-end tabular-nums">21.8</td><td class="text-end tabular-nums">21.8</td></tr>
+        <tr><th scope="row" class="part-name">Shank yoke</th><td class="text-end tabular-nums">3.4</td><td class="text-end tabular-nums">3.4</td></tr>
+        <tr><th scope="row" class="part-name">Ankle-roll servo (MG996R)</th><td class="text-end tabular-nums">55.0</td><td class="text-end tabular-nums">55.0</td></tr>
+      </tbody>
+      <tbody class="foot">
+        <tr><th scope="rowgroup" colspan="3"><span class="region-label">Foot</span></th></tr>
+        <tr><th scope="row" class="part-name">One-piece foot with sole</th><td class="text-end tabular-nums">33.4</td><td class="text-end tabular-nums">33.4</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
