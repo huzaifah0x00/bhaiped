@@ -1,5 +1,6 @@
 # Bhai-ped
 
+Making this public for my group members because im too lazy to add each one individually... if you're not my team member. please ignore this repo  
 An eight-servo biped built for RIME 812. The ESP32 drives the servos through a PCA9685, moves into a standing pose at boot, then accepts joint targets over Bluetooth. Pose Studio previews those targets in MuJoCo and sends them to the robot when instructed.
 
 ## Start in simulation
@@ -8,7 +9,7 @@ Install `uv` and Node.js 22.12+ (or 20.19+). From the repo root:
 
 ```sh
 cd servo-control
-npm ci
+npm  
 npm run dev
 ```
 
