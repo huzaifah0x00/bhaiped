@@ -4,9 +4,10 @@
 #   sim/run.sh hang                  pose viewer with the pelvis fixed in the air (robot on a stand)
 #   sim/run.sh physics               MuJoCo physics, live
 #   sim/run.sh physics --demo [n]    MuJoCo low-torque pose comparisons (no firmware)
+#   sim/run.sh physics --manual      MuJoCo keyboard control (no firmware)
 #   sim/run.sh physics --record step.mp4 12   12 s of firmware -> video + log
 cd "$(dirname "$0")/.." || exit 1
-if [ "$1" = physics ] && [ "$2" = --demo ]; then
+if [ "$1" = physics ] && { [ "$2" = --demo ] || [ "$2" = --manual ]; }; then
   shift
   exec uv run --no-project --with mujoco==4.0.1 --with numpy python sim/physics.py "$@"
 fi

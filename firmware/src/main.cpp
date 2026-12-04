@@ -34,14 +34,35 @@ const float ZERO_OFFSETS[16] = {
     -22.5,      // 11 RIGHT_ANKLE (roll)
 };
 
+// {min, max} in degrees from straight, indexed by PCA9685 channel.
+// {-180, 180} leaves the calibrated servo range in effect.
+constexpr float JOINT_LIMITS[16][2] = {
+    {-180, 180}, // 0  LEFT_HIP_ROLL
+    {-180, 180}, // 1  LEFT_HIP
+    {-180, 180}, // 2  LEFT_KNEE
+    {-180, 180}, // 3  LEFT_ANKLE_ROLL
+    {-180, 180}, {-180, 180}, {-180, 180}, {-180, 180}, // 4–7 unused
+    {-180, 180}, // 8  RIGHT_HIP_ROLL
+    {-45, 45},   // 9  RIGHT_HIP (reverse limit provisional)
+    {-180, 180}, // 10 RIGHT_KNEE
+    {-180, 180}, // 11 RIGHT_ANKLE_ROLL
+    {-180, 180}, {-180, 180}, {-180, 180}, {-180, 180}, // 12–15 unused
+};
+
+float limitJointAngle(uint8_t ch, float deg)
+{
+  return constrain(deg, JOINT_LIMITS[ch][0], JOINT_LIMITS[ch][1]);
+}
+
 const uint8_t LED_PIN = 2;
 
 void setAngle(uint8_t ch, float deg)
 {
-  currentAngle[ch] = deg;
-  deg += ZERO_OFFSETS[ch];            // apply calibration
-  deg = constrain(deg, 0.0f, 180.0f); // keep within servo range
-  pca.writeMicroseconds(ch, 500 + 2000 * deg / 180);
+  const float jointAngle = limitJointAngle(ch, deg - 90);
+  const float offset = ZERO_OFFSETS[ch];
+  const float servoAngle = constrain(90 + jointAngle + offset, 0.0f, 180.0f);
+  currentAngle[ch] = servoAngle - offset;
+  pca.writeMicroseconds(ch, 500 + 2000 * servoAngle / 180);
 }
 
 void slowMove(uint8_t ch, float to, int durationMs)
@@ -137,5 +158,5 @@ void loop()
   // delay(500);
 
   // Hand the servos to the BLE controller. This never returns.
-  servoControl(pca, ZERO_OFFSETS, currentAngle);
+  servoControl(pca, ZERO_OFFSETS, currentAngle, limitJointAngle);
 }

@@ -6,6 +6,7 @@ friction, and position servos with the MG90S / MG996R torque limits.
 
     sim/run.sh physics                         live viewer
     sim/run.sh physics --demo [pose number]    cycle through low-torque pose examples
+    sim/run.sh physics --manual                move grouped joints with the arrow keys
     sim/run.sh physics --record step.mp4 12    record 12 s of firmware, simulate it, write a video and a summary
 
 Geometry is fk.py's DH chain (ankle-roll build: hip roll, hip pitch, knee, ankle roll), hips 2 x 37.9 mm apart.
@@ -365,6 +366,13 @@ DEMO_POSES = (
      (-29.63, -12.19, -2.91, -2.96, 34.79, -6.05, -10.10, -4.72)),
     ("Lowest load: straight legs, plate tipped 30 deg forward", (0, -30, 0, 0) * 2, None),
 )
+JOINT_LABELS = {"HIP_ROLL": "Hip roll", "HIP": "Hip pitch", "KNEE": "Knee", "ANKLE": "Ankle roll"}
+MANUAL_GROUPS = (
+    ("Crouch", {"HIP": 1, "KNEE": -1}),
+    *((JOINT_LABELS[joint], {joint: 1}) for joint in JOINTS),
+)
+MANUAL_LEGS = (("Both legs", tuple(LEGS)), ("Left leg", ("LEFT",)), ("Right leg", ("RIGHT",)))
+MANUAL_STEP_DEG = 2
 
 
 def reset_demo_pose(m, d, index):
@@ -381,7 +389,34 @@ def reset_demo_pose(m, d, index):
     mujoco.mj_forward(m, d)
 
 
-def live(*, demo_pose=None):
+def nudge_motor_targets(m, d, ids, group, legs, degrees):
+    """Move the selected targets in model coordinates and respect the joint ranges."""
+    step = np.radians(degrees)
+    for leg in legs:
+        for joint, direction in group.items():
+            actuator = ids[f"{leg}_{joint}"]
+            hinge = m.actuator_trnid[actuator, 0]
+            target = d.ctrl[actuator] + step * direction
+            d.ctrl[actuator] = np.clip(target, *m.jnt_range[hinge])
+
+
+def manual_overlay(d, ids, group_index, side_index, pose):
+    group_name, group = MANUAL_GROUPS[group_index]
+    side_name, _ = MANUAL_LEGS[side_index]
+    lines = [f"{group_name} | {side_name}"]
+    for joint in group:
+        targets = [f"{leg[0]} {np.degrees(d.ctrl[ids[f'{leg}_{joint}']]):+.1f} deg" for leg in LEGS]
+        lines.append(f"{JOINT_LABELS[joint]} target   {'   '.join(targets)}")
+    lines.extend([
+        f"Left / Right: select   Up / Down: adjust {MANUAL_STEP_DEG} deg",
+        "Space: choose legs   Home: reset pose",
+        f"[ / ]: change pose ({pose + 1}/{len(DEMO_POSES)})",
+    ])
+    return "\n".join(lines)
+
+
+def live(*, demo_pose=None, manual=False):
+    import glfw
     import mujoco.viewer
     m = model()
     d = mujoco.MjData(m)
@@ -404,9 +439,9 @@ def live(*, demo_pose=None):
             else:
                 print(line, end="")
 
-    demo = demo_pose is not None
-    pose = demo_pose
-    if demo:
+    pose = len(DEMO_POSES) - 1 if manual else demo_pose
+    group_index = side_index = 0
+    if pose is not None:
         reset_demo_pose(m, d, pose)
     else:
         threading.Thread(target=reader, daemon=True).start()
@@ -423,7 +458,7 @@ def live(*, demo_pose=None):
             transparent_flag = mujoco.mjtVisFlag.mjVIS_TRANSPARENT
             with v.lock():
                 transparency = v.opt.flags[transparent_flag]
-                if demo:
+                if pose is not None:
                     v.cam.azimuth, v.cam.elevation, v.cam.distance = 225, -12, 0.42
                     v.cam.lookat[:] = [0, 0, 0.09]
             start = time.monotonic() - d.time
@@ -440,23 +475,38 @@ def live(*, demo_pose=None):
                             visible["torque_table"] = not visible["torque_table"]
                             # MuJoCo also binds T to transparency. Keep the previous rendering mode.
                             v.opt.flags[transparent_flag] = transparency
-                        elif demo and key in (ord("["), ord("]")):
+                        elif pose is not None and key in (ord("["), ord("]")):
                             pose = (pose + (1 if key == ord("]") else -1)) % len(DEMO_POSES)
                             reset_demo_pose(m, d, pose)
                             start = time.monotonic()
+                        elif manual:
+                            if key in (glfw.KEY_LEFT, glfw.KEY_RIGHT):
+                                move = 1 if key == glfw.KEY_RIGHT else -1
+                                group_index = (group_index + move) % len(MANUAL_GROUPS)
+                            elif key in (glfw.KEY_UP, glfw.KEY_DOWN):
+                                degrees = MANUAL_STEP_DEG if key == glfw.KEY_UP else -MANUAL_STEP_DEG
+                                nudge_motor_targets(m, d, ids, MANUAL_GROUPS[group_index][1],
+                                                    MANUAL_LEGS[side_index][1], degrees)
+                            elif key == glfw.KEY_SPACE:
+                                side_index = (side_index + 1) % len(MANUAL_LEGS)
+                            elif key == glfw.KEY_HOME:
+                                reset_demo_pose(m, d, pose)
+                                start = time.monotonic()
                     while d.time < time.monotonic() - start:
                         mujoco.mj_step(m, d)
                     transparency = v.opt.flags[transparent_flag]
                     text = diagnostics(m, d, v.user_scn, visible["mass"], visible["torque_table"],
                                        show_arcs=False, motor_geoms=motor_geoms)
-                    if demo:
-                        soles = status(m, d)[3]
+                    hint = None
+                    if manual:
+                        hint = manual_overlay(d, ids, group_index, side_index, pose)
+                    elif pose is not None:
+                        title = f"{pose + 1}/{len(DEMO_POSES)}  {DEMO_POSES[pose][0]}"
+                        hint = f"{title}\nSole contact: {status(m, d)[3]}\n[ / ]: switch poses (reset)"
                 font = mujoco.mjtFontScale.mjFONTSCALE_100
                 overlays = [(font, mujoco.mjtGridPos.mjGRID_TOPRIGHT, *text)]
-                if demo:
-                    title = f"{pose + 1}/{len(DEMO_POSES)}  {DEMO_POSES[pose][0]}"
-                    hint = f"Sole contact: {soles}\n[ / ]: switch poses (reset)"
-                    overlays.append((font, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, f"{title}\n{hint}", None))
+                if hint:
+                    overlays.append((font, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, hint, None))
                 v.set_texts(overlays)
                 v.sync()
                 time.sleep(0.01)
@@ -478,5 +528,7 @@ if __name__ == "__main__":
         except ValueError:
             sys.exit(f"--demo pose number must be between 1 and {len(DEMO_POSES)}")
         live(demo_pose=pose - 1)
+    elif sys.argv[1:2] == ["--manual"]:
+        live(manual=True)
     else:
         live()

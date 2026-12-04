@@ -21,6 +21,7 @@ const uint32_t TICK_MS = 20; // one servo frame at 50 Hz
 
 Adafruit_PWMServoDriver *pca;
 const float *zero; // zero offsets
+JointClamp clampJoint;
 
 float target[NUM_CH];  // commanded joint angle
 float current[NUM_CH]; // joint angle being output now, ramps toward target
@@ -68,9 +69,12 @@ void startOta()
 #endif
 #endif
 
-// Joint range that keeps the servo within 0-180 deg.
-float jointMin(uint8_t ch) { return -90 - zero[ch]; }
-float jointMax(uint8_t ch) { return 90 - zero[ch]; }
+float clampTarget(uint8_t ch, float deg)
+{
+  if (clampJoint)
+    deg = clampJoint(ch, deg);
+  return constrain(deg, -90 - zero[ch], 90 - zero[ch]);
+}
 
 void output(uint8_t ch)
 {
@@ -80,7 +84,7 @@ void output(uint8_t ch)
 
 void moveTo(uint8_t ch, float deg)
 {
-  target[ch] = constrain(deg, jointMin(ch), jointMax(ch));
+  target[ch] = clampTarget(ch, deg);
   if (!enabled[ch])
   {
     // The servo was limp, so its real position is unknown: go straight there.
@@ -225,10 +229,12 @@ void tick()
 }
 } // namespace
 
-void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16], const float servoAngle[16])
+void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
+                  const float servoAngle[16], JointClamp clamp)
 {
   pca = &driver;
   zero = zeroOffsets;
+  clampJoint = clamp;
   pinMode(LED_PIN, OUTPUT);
 
   // Take the servos over as they are, without moving anything.
@@ -238,7 +244,7 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16], 
     enabled[ch] = !(pca->getPWM(ch, true) & 0x1000);
     // A channel that is off starts at straight, as in the stand-alone firmware: that is where the page's ON sends it.
     float joint = enabled[ch] ? servoAngle[ch] - 90 : 0;
-    target[ch] = current[ch] = constrain(joint, jointMin(ch), jointMax(ch));
+    target[ch] = current[ch] = clampTarget(ch, joint);
   }
   updateLed();
 
