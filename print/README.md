@@ -5,7 +5,6 @@
 | Version | CAD | Project | Status |
 |---|---|---|---|
 | v6 ankle roll v3 | `../cad/bp v6 - ankle - roll - mg996r v3.step` (2026-11-29 22:29) | `v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf` | **current**, whole robot in **PETG**: 2 plates, 12.0 h, 193 g, supports on the feet only |
-| v6 ankle roll v2 | `../cad/bp v6 - ankle - roll - mg996r v2.step` (2026-11-29 22:06) | `v6-ankle-roll-v2/bhaiped_v6-ankle-roll-v2.3mf` | superseded by v3 the same evening, not printed (PLA, no foot supports: don't print it) |
 | v6 | RMC archive (2026-11-28 13:53) | RMC archive | changed parts only: 10.0 h, 152 g, no supports |
 | v5 | `../cad/bp v5.step` (2026-11-22 20:27) | `v5/bhaiped_v5.3mf` | printed; v6 reuses its thigh and shank yokes: ~8.2 h, 154 g, no supports. Plate layout edited in Orca (2026-11-23), see below |
 
@@ -47,7 +46,6 @@ Export fresh G-code from OrcaSlicer and check that the first-layer fill is set t
   squashed (PETG then sticks to the nozzle). Put it back for PLA.
 - Orca warnings "bed temperature higher than filament" (75 °C bed vs PETG's 70 °C softening point, normal for PETG) and "nozzle hardness" can be ignored.
 - The L and R hip-roll servo mounts differ in CAD (8.64 vs 8.82 cm³). Each is printed as drawn; ask which is right.
-- `print/v6-ankle-roll-v2/` is the superseded v2 project (PLA, no foot supports). Safe to delete.
 
 ## v6 plates (2026-11-28)
 v6 puts MG996R servos on the two hip-roll joints (the other six stay MG90S). The STEP and print project are in the original RMC archive.
