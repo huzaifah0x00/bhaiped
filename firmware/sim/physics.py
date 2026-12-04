@@ -44,6 +44,16 @@ START_POSE = 0.05  # s: commands this soon after the first one are the pose the 
 MATERIALS = {"print": "0.93 0.91 0.8 1",   # printed parts (PETG)
              "servo": "0.13 0.13 0.15 1",  # servo bodies
              "horn": "0.55 0.56 0.6 1"}    # servo horns and the MG996R arms
+# Highlight each servo and its output horn. The two hip-roll
+# cases share the pelvis mesh, so use their individual roll carriers instead.
+MOTOR_MESHES = {
+    "HIP_ROLL": ("roll_print", "roll_horn"),
+    "HIP": ("roll_servo", "thigh_horn"),
+    "KNEE": ("thigh_servo", "shank_horn"),
+    "ANKLE": ("shank_servo", "foot_horn"),
+}
+TORQUE_COLOR_STOPS = (0., 0.65, 1., 1.5)  # fractions of the motor torque limit
+TORQUE_RGB = ((0.24, 0.72, 0.42), (1., 0.68, 0.12), (1., 0.21, 0.12), (0.65, 0.01, 0.09))
 
 
 def _meshes():
@@ -59,13 +69,15 @@ def _meshes():
 
 def _visual(meshes, body, *, bench=False):
     """Body mesh geoms; the sole box stands in for the printed foot in collisions."""
+    link = body
     pose = ""
     if bench:
         pose = ' quat="0 0 0 1"'  # turn the pelvis or roll carrier 180° about its own vertical axis
         if body.endswith("_roll"):
             body = "RIGHT_roll" if body.startswith("LEFT_") else "LEFT_roll"
     cls = lambda m: "visual" if (body.endswith("_foot") and m == "print") else "solid"
-    return "".join(f'<geom class="{cls(m)}" mesh="{body}_{m}" material="{m}"{pose}/>' for m in meshes[body])
+    return "".join(f'<geom name="{link}_{m}" class="{cls(m)}" mesh="{body}_{m}" material="{m}"{pose}/>'
+                   for m in meshes[body])
 
 
 def _inertial(points, origin):
@@ -275,8 +287,21 @@ def print_log(log):
         print(f"{t:6.2f}  {z:8.1f}  {r:+5.1f}  {p:+5.1f}  {c:>5}  {lx:+8.1f} {lz:6.1f}  {rx:+8.1f} {rz:6.1f}")
 
 
-def diagnostics(m, d, scene, show_mass=True, show_torque=True, show_arcs=True):
-    """Viewer-only annotations: body COMs and signed motor torque arcs (not reaction loads)."""
+def motor_torque_demand(m, d):
+    """Position servo torques before MuJoCo applies the force limits."""
+    ctrl = np.clip(d.ctrl, *m.actuator_ctrlrange.T)
+    offset, length_gain, velocity_gain = m.actuator_biasprm[:, :3].T
+    return (m.actuator_gainprm[:, 0] * ctrl + offset
+            + length_gain * d.actuator_length + velocity_gain * d.actuator_velocity)
+
+
+def torque_color(usage):
+    rgb = tuple(np.interp(usage, TORQUE_COLOR_STOPS, channel) for channel in zip(*TORQUE_RGB))
+    return (*rgb, 1.)
+
+
+def diagnostics(m, d, scene, show_mass=True, show_torque=True, show_arcs=True, *, motor_geoms=()):
+    """Draw body COMs and motor torque diagnostics in the live viewer."""
     scene.ngeom = 0
 
     def geom(kind, pos, size, color, label="", end=None):
@@ -295,36 +320,37 @@ def diagnostics(m, d, scene, show_mass=True, show_torque=True, show_arcs=True):
             geom(mujoco.mjtGeom.mjGEOM_SPHERE, d.xipos[b], [0.002] * 3,
                  [0.25, 0.75, 1, 1], f"{m.body(b).name}: {m.body_mass[b] * 1000:.1f} g")
 
-    names = ["Applied motor torque", "Joint"]
-    values = ["N m; NOT joint reaction loads", "torque / limit   usage"]
+    limits = np.max(np.abs(m.actuator_forcerange), axis=1)
+    demand = np.abs(motor_torque_demand(m, d)) / limits
+    for geoms, usage in zip(motor_geoms, demand):
+        m.geom_rgba[geoms] = torque_color(usage)
+
+    names, values = [], []
     if show_torque:
-        for a in range(m.nu):
-            j = m.actuator_trnid[a, 0]
-            torque = float(d.actuator_force[a])
-            limit = float(max(abs(m.actuator_forcerange[a])))
-            usage = min(abs(torque) / limit, 1.0)
-            color = [1, 0.15, 0.1, 1] if usage >= 0.95 else [usage, 1 - 0.6 * usage, 0.15, 1]
-            center, axis = d.xanchor[j], d.xaxis[j]
-            # A circular arrow around the joint axis, signed by the right-hand rule.
-            ref = np.eye(3)[np.argmin(abs(axis))]
-            u = np.cross(axis, ref)
-            u /= np.linalg.norm(u)
-            w = np.cross(axis, u)
-            angles = np.linspace(0, np.sign(torque) * usage * 1.7 * np.pi, 13)
-            points = center + 0.018 * (np.cos(angles)[:, None] * u + np.sin(angles)[:, None] * w)
-            if show_arcs and usage > 0.005:
-                for k in range(12):
-                    kind = mujoco.mjtGeom.mjGEOM_ARROW if k == 11 else mujoco.mjtGeom.mjGEOM_CAPSULE
-                    geom(kind, points[k], [0.0012] * 3, color, end=points[k + 1])
+        names = ["Green: low", "Motor"]
+        values = ["Amber: high   Red: limit", "Applied / limit (Nm)   Demand"]
+        for a, (torque, limit, usage) in enumerate(zip(d.actuator_force, limits, demand)):
             if show_arcs:
+                color = torque_color(usage)
+                j = m.actuator_trnid[a, 0]
+                center, axis = d.xanchor[j], d.xaxis[j]
+                # The arrow direction and length show the signed applied torque.
+                if abs(torque) / limit > 0.005:
+                    ref = np.eye(3)[np.argmin(abs(axis))]
+                    u = np.cross(axis, ref)
+                    u /= np.linalg.norm(u)
+                    w = np.cross(axis, u)
+                    angles = np.linspace(0, torque / limit * 1.7 * np.pi, 13)
+                    points = center + 0.018 * (np.cos(angles)[:, None] * u + np.sin(angles)[:, None] * w)
+                    for k in range(12):
+                        kind = mujoco.mjtGeom.mjGEOM_ARROW if k == 11 else mujoco.mjtGeom.mjGEOM_CAPSULE
+                        geom(kind, points[k], [0.0012] * 3, color, end=points[k + 1])
                 geom(mujoco.mjtGeom.mjGEOM_SPHERE, center, [0.0025] * 3, color)
+            overload = " OVER" if usage > 1.000001 else ""
             names.append(m.actuator(a).name)
-            values.append(f"{torque:+.3f} / {limit:.2f}   {usage:4.0%}")
-    else:
-        names, values = [], []
-    names.extend(["Model mass", "M: mass labels | T: torques"])
-    values.extend([f"{m.body_mass.sum() * 1000:.1f} g (estimated)",
-                   "Arcs: direction + limit usage; red >=95%" if show_arcs else ""])
+            values.append(f"{torque:+.3f} / {limit:.2f}   {usage:6.1%}{overload}")
+    names.extend(["Model mass", "M: mass labels"])
+    values.extend([f"{m.body_mass.sum() * 1000:.1f} g (estimated)", "T: torque table"])
     return "\n".join(names), "\n".join(values)
 
 
@@ -360,6 +386,10 @@ def live(*, demo_pose=None):
     m = model()
     d = mujoco.MjData(m)
     ids = {m.actuator(i).name: i for i in range(m.nu)}
+    motor_geoms = []
+    for name in ids:
+        leg, joint = name.split("_", 1)
+        motor_geoms.append([m.geom(f"{leg}_{part}").id for part in MOTOR_MESHES[joint]])
     lock = threading.Lock()
     first = threading.Event()
 
@@ -383,15 +413,17 @@ def live(*, demo_pose=None):
         first.wait(5)
         with lock:
             settle(m, d)
-    visible = {"mass": False, "torque": True}
+    visible = {"mass": False, "torque_table": True}
     keys = SimpleQueue()
 
     threads = set(threading.enumerate())
     try:
-        with mujoco.viewer.launch_passive(m, d, key_callback=keys.put) as v:
+        with mujoco.viewer.launch_passive(m, d, key_callback=keys.put, show_left_ui=False, show_right_ui=False) as v:
             threads = set(threading.enumerate()) - threads  # the viewer's render thread
-            if demo:
-                with v.lock():
+            transparent_flag = mujoco.mjtVisFlag.mjVIS_TRANSPARENT
+            with v.lock():
+                transparency = v.opt.flags[transparent_flag]
+                if demo:
                     v.cam.azimuth, v.cam.elevation, v.cam.distance = 225, -12, 0.42
                     v.cam.lookat[:] = [0, 0, 0.09]
             start = time.monotonic() - d.time
@@ -405,14 +437,18 @@ def live(*, demo_pose=None):
                         if key == ord("M"):
                             visible["mass"] = not visible["mass"]
                         elif key == ord("T"):
-                            visible["torque"] = not visible["torque"]
+                            visible["torque_table"] = not visible["torque_table"]
+                            # MuJoCo also binds T to transparency. Keep the previous rendering mode.
+                            v.opt.flags[transparent_flag] = transparency
                         elif demo and key in (ord("["), ord("]")):
                             pose = (pose + (1 if key == ord("]") else -1)) % len(DEMO_POSES)
                             reset_demo_pose(m, d, pose)
                             start = time.monotonic()
                     while d.time < time.monotonic() - start:
                         mujoco.mj_step(m, d)
-                    text = diagnostics(m, d, v.user_scn, visible["mass"], visible["torque"], show_arcs=False)
+                    transparency = v.opt.flags[transparent_flag]
+                    text = diagnostics(m, d, v.user_scn, visible["mass"], visible["torque_table"],
+                                       show_arcs=False, motor_geoms=motor_geoms)
                     if demo:
                         soles = status(m, d)[3]
                 font = mujoco.mjtFontScale.mjFONTSCALE_100

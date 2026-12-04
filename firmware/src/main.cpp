@@ -136,7 +136,6 @@ void loop()
   // stepLeg(false); // right
   // delay(500);
 
-  // Our own code is done: hand the servos to the web page (servo-control/index.html). Never returns,
-  // so everything above runs once.
+  // Hand the servos to the BLE controller. This never returns.
   servoControl(pca, ZERO_OFFSETS, currentAngle);
 }

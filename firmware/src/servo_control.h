@@ -1,5 +1,4 @@
-// Serial joint control: the board side of the web page servo-control/index.html
-// (Chrome, Web Serial). Same protocol as the stand-alone servo-control firmware.
+// BLE joint control for servo-control/index.html (Web Bluetooth).
 //
 // Call servoControl() when your own code is done. It takes the servos over and
 // never returns:
@@ -16,13 +15,12 @@
 // (0 = straight), which is setAngle's angle - 90. Moves are rate-limited to the
 // set speed.
 //
-// Protocol, 115200 baud, one command per line:
+// The BLE command characteristic accepts one text command per write:
 //   J <ch> <deg>   move joint to angle (switches the channel on)
 //   O <ch>         switch one channel off (no pulses, servo goes limp)
 //   O              switch all channels off
 //   V <deg/s>      speed limit for moves
-//   ?              report state
-// Reply to "?":    T <target0..15>;<on0..15>;<offset0..15>
+// The state characteristic reads T <target0..15>;<on0..15>;<offset0..15>.
 #pragma once
 
 #include <Adafruit_PWMServoDriver.h>

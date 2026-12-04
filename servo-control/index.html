@@ -54,7 +54,7 @@
   <h1>Bhai-ped joint control</h1>
   <span id="link">not connected</span>
   <button id="connect" class="primary">Connect</button>
-  <button id="alloff" class="danger">ALL OFF</button>
+  <button id="alloff" class="danger" disabled>ALL OFF</button>
 </header>
 
 <div class="bar live">
@@ -92,7 +92,7 @@
 Each slider only goes as far as that servo can reach. Moves ramp at the set speed; a joint that was OFF jumps straight to its angle when switched on.
 Positive is the servo's own positive direction, so mirrored joints on the two legs may need opposite signs.
 Link legs makes a joint's slider and ± buttons drive the same joint on the other leg too: Mirror sends it the opposite angle (both legs make the same movement), Same way sends it the same angle (both legs swing to one side). The other joint has to be ON to move.
-Poses are kept in this browser. Needs Chrome/Chromium (Web Serial); close <code>pio device monitor</code> first.</p>
+Poses are kept in this browser. Connect to Bhai-ped using Chrome or Chromium with Web Bluetooth.</p>
 
 <script>
 const SERVOS = [
@@ -108,11 +108,15 @@ const SERVOS = [
 const $ = (s) => document.querySelector(s);
 const link = $('#link');
 const sign = (v) => (v > 0 ? '+' : '') + v.toFixed(1);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function status(text, cls = '') { link.textContent = text; link.className = cls; }
 
-// ---- serial link ----
-let port = null, writer = null, synced = false;
+// ---- Bluetooth link ----
+const SERVICE_UUID = '4f994a00-0900-4e16-91e2-1dd106e5f87d';
+const COMMAND_UUID = '4f994a01-0900-4e16-91e2-1dd106e5f87d';
+const STATE_UUID = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
+const connectButton = $('#connect');
+const allOffButton = $('#alloff');
+let device = null, writer = null;
 const enc = new TextEncoder();
 // Latest-wins: one pending command per key, so dragging never queues stale positions.
 const pending = new Map();
@@ -127,80 +131,73 @@ function send(key, line) {
 async function flush() {
   if (flushing) return;
   flushing = true;
-  try {
-    while (pending.size && writer) {
-      const [key, line] = pending.entries().next().value;
-      pending.delete(key);
-      await writer.write(enc.encode(line + '\n'));
-    }
-  } catch (e) { lost(e); }
+  while (pending.size && writer) {
+    const connection = writer;
+    const [key, line] = pending.entries().next().value;
+    pending.delete(key);
+    try { await connection.writeValueWithResponse(enc.encode(line)); }
+    catch (e) { if (writer === connection) lost(e); }
+  }
   flushing = false;
 }
 
-function onLine(line) {
-  if (!line.startsWith('T ')) return; // boot messages etc.
+function syncState(line) {
   const parts = line.slice(2).split(';').map((p) => p.split(',').map(Number));
-  if (parts.length !== 3 || parts.some((p) => p.length !== 16 || p.some(isNaN))) return;
-  if (synced) return;
-  const [targets, ons, offsets] = parts; // adopt the board's state once per connection
+  if (!line.startsWith('T ') || parts.length !== 3 || parts.some((p) => p.length !== 16 || !p.every(Number.isFinite))) {
+    throw new Error('Invalid joint state from Bhai-ped');
+  }
+  const [targets, ons, offsets] = parts;
   for (const s of SERVOS) {
     s.limits(-90 - offsets[s.ch], 90 - offsets[s.ch]);
     s.deg = targets[s.ch]; s.on = !!ons[s.ch]; s.show();
   }
-  synced = true;
-  document.body.classList.remove('offline');
-  status('connected', 'ok');
-  send('V', 'V ' + $('#speed').value);
 }
 
-async function readLoop() {
-  const reader = port.readable.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
-      if (buf.length > 4096) buf = '';
-    }
-  } catch (e) { lost(e); }
-  finally { try { reader.releaseLock(); } catch (e) {} }
-}
+function disconnected() { lost(); }
 
 function lost(e) {
-  if (!port) return;
-  port = null; writer = null; synced = false; pending.clear();
+  const previous = device;
+  device = null; writer = null; pending.clear();
+  if (previous) {
+    previous.removeEventListener('gattserverdisconnected', disconnected);
+    if (previous.gatt.connected) previous.gatt.disconnect();
+  }
   document.body.classList.add('offline');
   status('disconnected' + (e ? ': ' + e.message : ''), 'bad');
-  $('#connect').textContent = 'Connect';
+  connectButton.disabled = false;
+  connectButton.textContent = 'Connect';
+  allOffButton.disabled = true;
 }
 
 async function connect() {
-  if (!('serial' in navigator)) { status('this browser has no Web Serial, use Chrome', 'bad'); return; }
+  if (!navigator.bluetooth) { status('Web Bluetooth is unavailable in this browser', 'bad'); return; }
+  connectButton.disabled = true;
+  let selected;
   try {
-    const p = await navigator.serial.requestPort();
-    await p.open({ baudRate: 115200 });
-    // Opening the port can reset the ESP32 through DTR/RTS; release both so it runs.
-    try { await p.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
-    port = p; writer = p.writable.getWriter(); synced = false;
-    status('waiting for board…');
-    $('#connect').textContent = 'Connected';
-    readLoop();
-    // Keep asking until the board answers: the main firmware only answers after its own code has run
-    // (and opening the port may have restarted it).
-    for (let i = 0; port === p && !synced; i++) {
-      send('?', '?'); await sleep(300);
-      if (i === 20 && port === p && !synced) status('port open, no reply yet: board still running its own code, or no servo-control firmware?', 'bad');
-    }
+    selected = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] });
+    device = selected;
+    selected.addEventListener('gattserverdisconnected', disconnected);
+    status('connecting to Bhai-ped…');
+    const server = await selected.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    const command = await service.getCharacteristic(COMMAND_UUID);
+    const state = await service.getCharacteristic(STATE_UUID);
+    const value = await state.readValue();
+    if (device !== selected) return;
+    syncState(new TextDecoder().decode(value));
+    writer = command;
+    document.body.classList.remove('offline');
+    status('connected', 'ok');
+    connectButton.textContent = 'Connected';
+    allOffButton.disabled = false;
+    send('V', 'V ' + $('#speed').value);
   } catch (e) {
-    if (e.name !== 'NotFoundError') status('connect failed: ' + e.message, 'bad'); // NotFound = picker cancelled
+    if (selected && device !== selected) return;
+    if (!selected && e.name === 'NotFoundError') { connectButton.disabled = false; return; }
+    lost(e);
   }
 }
-$('#connect').addEventListener('click', () => { if (!port) connect(); });
-if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => lost());
+connectButton.addEventListener('click', connect);
 
 // ---- joints ----
 function build(s) {
@@ -257,7 +254,7 @@ function build(s) {
 }
 SERVOS.forEach(build);
 
-$('#alloff').addEventListener('click', () => {
+allOffButton.addEventListener('click', () => {
   for (const s of SERVOS) { s.on = false; s.show(); }
   pending.clear();
   send('all', 'O');

@@ -3,10 +3,14 @@
 #include <Arduino.h>
 
 #ifdef ARDUINO_ARCH_ESP32
+#include <NimBLEDevice.h>
+#include <mutex>
+#ifdef BIPED_OTA
 #include <ArduinoOTA.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <esp_system.h>
+#endif
 #endif
 
 namespace
@@ -24,9 +28,14 @@ bool enabled[NUM_CH];
 float speedDps = 60;
 
 #ifdef ARDUINO_ARCH_ESP32
-const char OTA_SSID[] = "biped-ota";
-String otaPassword;
+const char BLE_NAME[] = "Bhai-ped";
+const uint32_t BLE_PAIRING_PIN = 638204;
+const char SERVICE_UUID[] = "4f994a00-0900-4e16-91e2-1dd106e5f87d";
+const char COMMAND_UUID[] = "4f994a01-0900-4e16-91e2-1dd106e5f87d";
+const char STATE_UUID[] = "4f994a02-0900-4e16-91e2-1dd106e5f87d";
+std::mutex servoMutex;
 
+#ifdef BIPED_OTA
 void startOta()
 {
   Preferences prefs;
@@ -44,13 +53,19 @@ void startOta()
     password = generated;
   }
 
-  if (WiFi.softAP(OTA_SSID, password.c_str()))
+  const char ssid[] = "biped-ota";
+  if (WiFi.softAP(ssid, password.c_str()))
   {
-    otaPassword = password;
+    Serial.printf("Wi-Fi %s %s\n", ssid, password.c_str());
     ArduinoOTA.setMdnsEnabled(false);
+    ArduinoOTA.onEnd([] {
+      // Keep the hotspot up while TCP finishes delivering the final OTA reply.
+      delay(2000);
+    });
     ArduinoOTA.begin();
   }
 }
+#endif
 #endif
 
 // Joint range that keeps the servo within 0-180 deg.
@@ -89,74 +104,115 @@ void updateLed()
   digitalWrite(LED_PIN, any);
 }
 
-void printList(const float *v)
+#ifdef ARDUINO_ARCH_ESP32
+void appendList(String &state, const float *values)
 {
   for (uint8_t ch = 0; ch < NUM_CH; ch++)
   {
     if (ch)
-      Serial.print(',');
-    Serial.print(v[ch], 1);
+      state += ',';
+    state += String(values[ch], 1);
   }
 }
 
-void printState()
+String readState()
 {
-  Serial.print("T ");
-  printList(target);
-  Serial.print(';');
+  String state = "T ";
+  state.reserve(256);
+  appendList(state, target);
+  state += ';';
   for (uint8_t ch = 0; ch < NUM_CH; ch++)
   {
     if (ch)
-      Serial.print(',');
-    Serial.print(enabled[ch] ? 1 : 0);
+      state += ',';
+    state += enabled[ch] ? '1' : '0';
   }
-  Serial.print(';');
-  printList(zero);
-  Serial.println();
+  state += ';';
+  appendList(state, zero);
+  return state;
 }
 
 void handleLine(const char *line)
 {
   int ch;
   float v;
-  if (sscanf(line, "J %d %f", &ch, &v) == 2)
+  char extra;
+  if (sscanf(line, "J %d %f %c", &ch, &v, &extra) == 2)
   {
-    if (ch >= 0 && ch < NUM_CH)
+    if (ch >= 0 && ch < NUM_CH && isfinite(v))
       moveTo(ch, v);
   }
-  else if (sscanf(line, "V %f", &v) == 1)
+  else if (sscanf(line, "V %f %c", &v, &extra) == 1 && isfinite(v))
   {
     speedDps = constrain(v, 1.0f, 1000.0f);
   }
-  else if (sscanf(line, "O %d", &ch) == 1)
+  else if (sscanf(line, "O %d %c", &ch, &extra) == 1)
   {
     if (ch >= 0 && ch < NUM_CH)
       release(ch);
   }
-  else if (line[0] == 'O')
+  else if (strcmp(line, "O") == 0)
   {
     for (uint8_t c = 0; c < NUM_CH; c++)
       release(c);
   }
-  else if (line[0] == '?')
-  {
-    printState();
-  }
-#ifdef ARDUINO_ARCH_ESP32
-  else if (line[0] == 'W' && line[1] == '\0')
-  {
-    if (otaPassword.isEmpty())
-      Serial.println("OTA hotspot unavailable");
-    else
-      Serial.printf("Wi-Fi %s %s\n", OTA_SSID, otaPassword.c_str());
-  }
-#endif
   updateLed();
 }
+
+class ServoCallbacks : public NimBLECharacteristicCallbacks
+{
+  void onRead(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override
+  {
+    const std::lock_guard<std::mutex> lock(servoMutex);
+    const String state = readState();
+    characteristic->setValue(state.c_str());
+  }
+
+  void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override
+  {
+    const auto value = characteristic->getValue();
+    const std::lock_guard<std::mutex> lock(servoMutex);
+    if (strlen(value.c_str()) == value.size())
+      handleLine(value.c_str());
+  }
+};
+
+void startBle()
+{
+  NimBLEDevice::setSecurityAuth(true, true, true);
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+  NimBLEDevice::setSecurityPasskey(BLE_PAIRING_PIN);
+
+  static ServoCallbacks callbacks;
+  auto *server = NimBLEDevice::createServer();
+  server->advertiseOnDisconnect(true);
+  auto *service = server->createService(SERVICE_UUID);
+  service->createCharacteristic(COMMAND_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 31)->setCallbacks(&callbacks);
+  service->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_AUTHEN, 256)->setCallbacks(&callbacks);
+  auto *advertising = NimBLEDevice::getAdvertising();
+  advertising->addServiceUUID(SERVICE_UUID);
+  advertising->setName(BLE_NAME);
+  advertising->start();
+}
+
+void startWireless()
+{
+  const bool bleReady = NimBLEDevice::init(BLE_NAME);
+#ifdef BIPED_OTA
+  Serial.begin(115200);
+  startOta();
+#endif
+  if (bleReady)
+    startBle();
+}
+#endif
 
 // Step every moving joint toward its target, at most speedDps.
 void tick()
 {
+#ifdef ARDUINO_ARCH_ESP32
+  const std::lock_guard<std::mutex> lock(servoMutex);
+#endif
   float step = speedDps * TICK_MS / 1000.0f;
   for (uint8_t ch = 0; ch < NUM_CH; ch++)
   {
@@ -173,7 +229,6 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16], 
 {
   pca = &driver;
   zero = zeroOffsets;
-  Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
 
   // Take the servos over as they are, without moving anything.
@@ -188,32 +243,14 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16], 
   updateLed();
 
 #ifdef ARDUINO_ARCH_ESP32
-  startOta();
+  startWireless();
 #endif
-  char buf[32];
-  uint8_t len = 0;
   uint32_t lastTick = millis();
   for (;;)
   {
-#ifdef ARDUINO_ARCH_ESP32
+#if defined(ARDUINO_ARCH_ESP32) && defined(BIPED_OTA)
     ArduinoOTA.handle();
 #endif
-    while (Serial.available())
-    {
-      char c = Serial.read();
-      if (c == '\n' || c == '\r')
-      {
-        buf[len] = 0;
-        if (len)
-          handleLine(buf);
-        len = 0;
-      }
-      else if (len < sizeof(buf) - 1)
-      {
-        buf[len++] = c;
-      }
-    }
-
     if (millis() - lastTick >= TICK_MS)
     {
       lastTick = millis();
