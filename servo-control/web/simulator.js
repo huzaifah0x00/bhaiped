@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import loadMujoco from '@mujoco/mujoco';
+import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
+
+const NAMES = ['LEFT_HIP_ROLL', 'LEFT_HIP', 'LEFT_KNEE', 'LEFT_ANKLE', 'RIGHT_HIP_ROLL', 'RIGHT_HIP', 'RIGHT_KNEE', 'RIGHT_ANKLE'];
+const SIGNS = [1, 1, 1, 1, -1, -1, -1, -1];
+const MOTOR_PARTS = { HIP_ROLL: ['roll_print', 'roll_horn'], HIP: ['roll_servo', 'thigh_horn'], KNEE: ['thigh_servo', 'shank_horn'], ANKLE: ['shank_servo', 'foot_horn'] };
+const toRad = Math.PI / 180;
+
+function torqueColor(usage) {
+  const stops = [0, .65, 1, 1.5], colors = [[.24,.72,.42], [1,.68,.12], [1,.21,.12], [.65,.01,.09]];
+  let n = 0; while (n < 2 && usage > stops[n + 1]) n++;
+  const t = THREE.MathUtils.clamp((usage - stops[n]) / (stops[n + 1] - stops[n]), 0, 1);
+  return new THREE.Color(...colors[n].map((v, i) => v + (colors[n + 1][i] - v) * t));
+}
+
+export class Simulator {
+  constructor(container, onTorque) {
+    this.container = container; this.onTorque = onTorque; this.targets = Array(8).fill(0);
+    this.driven = Array(8).fill(0); this.showTorque = false; this.supported = false; this.speed = 60;
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#e8eee9');
+    this.camera = new THREE.PerspectiveCamera(35, 1, .002, 30); this.camera.up.set(0, 0, 1);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    container.prepend(this.renderer.domElement);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true; this.controls.target.set(0, 0, .10);
+    this.controls.minDistance = .18; this.controls.maxDistance = 2; this.resetCamera();
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9aaea0, 2.0));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.position.set(.3, -.5, 1); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -.6; sun.shadow.camera.right = .6;
+    sun.shadow.camera.top = .6; sun.shadow.camera.bottom = -.6; sun.shadow.normalBias = .002;
+    this.scene.add(sun);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshStandardMaterial({ color: '#e2eae3', roughness: 1 }));
+    ground.receiveShadow = true; ground.position.z = -.001; this.scene.add(ground);
+    const grid = new THREE.GridHelper(2, 40, '#b9c9bb', '#cfdad1'); grid.rotation.x = Math.PI / 2; grid.position.z = .0001;
+    grid.material.transparent = true; grid.material.opacity = .6; this.scene.add(grid);
+    this.com = new THREE.Mesh(new THREE.SphereGeometry(.006, 20, 12), new THREE.MeshStandardMaterial({ color: '#df7356', emissive: '#8c3020', emissiveIntensity: .2, depthTest: false }));
+    this.com.renderOrder = 3; this.scene.add(this.com);
+    this.comDot = new THREE.Mesh(new THREE.RingGeometry(.003, .004, 24), new THREE.MeshBasicMaterial({ color: '#d7795e', side: THREE.DoubleSide }));
+    this.scene.add(this.comDot);
+    this.comLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: '#ce876b', dashSize: .004, gapSize: .003 }));
+    this.scene.add(this.comLine);
+    this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(container);
+    this.last = 0; this.accumulator = 0; this.frame = this.frame.bind(this);
+  }
+  resetCamera() { const h = this.supported ? .15 : 0; this.camera.position.set(.29, -.41, .25 + h); this.controls?.target.set(0, 0, .10 + h); this.controls?.update(); }
+  resize() { const w = this.container.clientWidth, h = this.container.clientHeight; if (!w || !h) return; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.renderer.setSize(w, h, false); }
+  async init() {
+    this.mj = await loadMujoco({ locateFile: p => p.endsWith('.wasm') ? wasmUrl : p });
+    const fetchOk = async path => { const r = await fetch(path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r; };
+    const list = await (await fetchOk('/model/meshes.json')).json();
+    const [floor, stand, buffers] = await Promise.all([
+      fetchOk('/model/floor.xml').then(r => r.text()), fetchOk('/model/stand.xml').then(r => r.text()),
+      Promise.all(list.map(name => fetchOk(`/model/${encodeURIComponent(name)}`).then(r => r.arrayBuffer())))
+    ]);
+    this.xml = { floor, stand }; this.vfs = new this.mj.MjVFS();
+    list.forEach((name, i) => this.vfs.addBuffer(name, new Uint8Array(buffers[i])));
+    this.loadScene(false); this.resize(); this.frameId = requestAnimationFrame(this.frame);
+  }
+  loadScene(supported) {
+    this.supported = supported;
+    if (this.robot) { this.scene.remove(this.robot); this.robot.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
+    this.data?.delete(); this.model?.delete();
+    this.model = this.mj.MjModel.from_xml_string(this.xml[supported ? 'stand' : 'floor'], this.vfs);
+    if (!this.model) throw new Error('MuJoCo could not load the robot model');
+    this.data = new this.mj.MjData(this.model); this.timestep = this.model.opt.timestep; this.robot = new THREE.Group(); this.scene.add(this.robot);
+    this.geoms = []; this.motorMeshes = Array.from({ length: 8 }, () => []);
+    const m = this.model;
+    for (let i = 0; i < m.ngeom; i++) {
+      if (m.geom_type[i] !== 7 || m.geom_group[i] !== 0) continue;
+      const meshId = m.geom_dataid[i], v0 = m.mesh_vertadr[meshId], nv = m.mesh_vertnum[meshId], f0 = m.mesh_faceadr[meshId], nf = m.mesh_facenum[meshId];
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(m.mesh_vert.slice(v0 * 3, (v0 + nv) * 3)), 3));
+      geometry.setIndex(Array.from(m.mesh_face.slice(f0 * 3, (f0 + nf) * 3))); geometry.computeVertexNormals();
+      const name = m.geom(i).name;
+      const color = name.endsWith('_print') ? '#eee9d2' : name.endsWith('_servo') ? '#2b3031' : '#9b9e99';
+      const material = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: name.endsWith('_horn') ? .3 : .03 });
+      const mesh = new THREE.Mesh(geometry, material); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+      this.robot.add(mesh); this.geoms.push({ id: i, mesh, color });
+      NAMES.forEach((joint, a) => { const [leg, ...parts] = joint.split('_'); const key = parts.join('_'); if (MOTOR_PARTS[key].some(part => name === `${leg}_${part}`)) this.motorMeshes[a].push(mesh); });
+    }
+    this.qadr = NAMES.map((_, a) => m.jnt_qposadr[m.actuator_trnid[a * 2]]);
+    this.reset(); this.resetCamera();
+  }
+  setPose(values) { this.targets = values.slice(); }
+  setSpeed(degreesPerSecond) { this.speed = degreesPerSecond; }
+  setTorqueVisible(value) { this.showTorque = value; }
+  reset() {
+    const { mj, model: m, data: d } = this;
+    mj.mj_resetData(m, d); this.driven = this.targets.slice();
+    this.targets.forEach((angle, i) => { const q = angle * SIGNS[i] * toRad; d.qpos[this.qadr[i]] = q; d.ctrl[i] = q; });
+    mj.mj_forward(m, d);
+    if (!this.supported) {
+      let z = Infinity;
+      for (const leg of ['LEFT', 'RIGHT']) {
+        const g = m.geom(`${leg}_sole`).id, k = g * 9, s = g * 3;
+        z = Math.min(z, d.geom_xpos[s + 2] - Math.abs(d.geom_xmat[k + 6]) * m.geom_size[s] - Math.abs(d.geom_xmat[k + 7]) * m.geom_size[s + 1] - Math.abs(d.geom_xmat[k + 8]) * m.geom_size[s + 2]);
+      }
+      d.qpos[2] -= z - .0005; mj.mj_forward(m, d);
+    }
+    this.accumulator = 0; this.updateVisuals();
+  }
+  updateVisuals() {
+    const { model: m, data: d } = this;
+    const mat = new THREE.Matrix4();
+    for (const { id, mesh, color } of this.geoms) {
+      const k = id * 9, p = id * 3, x = d.geom_xmat, t = d.geom_xpos;
+      mat.set(x[k],x[k+1],x[k+2],t[p], x[k+3],x[k+4],x[k+5],t[p+1], x[k+6],x[k+7],x[k+8],t[p+2], 0,0,0,1);
+      mesh.matrix.copy(mat); mesh.matrixWorldNeedsUpdate = true; mesh.material.color.set(color);
+    }
+    let mass = 0, x = 0, y = 0, z = 0;
+    for (let i = 1; i < m.nbody; i++) { const w = m.body_mass[i]; mass += w; x += w*d.xipos[3*i]; y += w*d.xipos[3*i+1]; z += w*d.xipos[3*i+2]; }
+    if (mass) { x /= mass; y /= mass; z /= mass; this.com.position.set(x,y,z); this.comDot.position.set(x,y,.001); const a = this.comLine.geometry.attributes.position; a.setXYZ(0,x,y,.002); a.setXYZ(1,x,y,z); a.needsUpdate = true; this.comLine.computeLineDistances(); }
+    const torque = NAMES.map((name, i) => {
+      const k = i * 10, demand = m.actuator_gainprm[k] * d.ctrl[i] + m.actuator_biasprm[k] + m.actuator_biasprm[k+1] * d.actuator_length[i] + m.actuator_biasprm[k+2] * d.actuator_velocity[i];
+      const limit = Math.abs(m.actuator_forcerange[i * 2 + 1]);
+      const ratio = limit ? Math.abs(demand) / limit : 0;
+      for (const mesh of this.motorMeshes[i]) mesh.material.color.copy(torqueColor(ratio));
+      return { name, demand, applied: d.actuator_force[i], limit, ratio };
+    });
+    if (this.showTorque) this.onTorque(torque);
+  }
+  frame(now) {
+    if (!this.data) return;
+    const dt = this.last ? Math.min((now - this.last) / 1000, .05) : 0; this.last = now;
+    this.accumulator += dt;
+    const step = this.timestep;
+    while (this.accumulator >= step) {
+      this.driven = this.driven.map((v, i) => v + THREE.MathUtils.clamp(this.targets[i] - v, -this.speed * step, this.speed * step));
+      this.driven.forEach((v, i) => { this.data.ctrl[i] = v * SIGNS[i] * toRad; });
+      this.mj.mj_step(this.model, this.data); this.accumulator -= step;
+    }
+    this.updateVisuals(); this.controls.update(); this.renderer.render(this.scene, this.camera);
+    this.frameId = requestAnimationFrame(this.frame);
+  }
+}

@@ -93,7 +93,7 @@ def _inertial(points, origin):
     return f'<inertial pos="{f(c)}" mass="{m.sum():.6g}" fullinertia="{f(full)}"/>'
 
 
-def build_xml(*, bench=True):
+def build_xml(*, bench=True, hanging=False):
     mm = lambda *v: " ".join(f"{x / 1000:.6g}" for x in v)
     meshes = _meshes()
     pelvis = mass.pelvis_points(bench=bench)
@@ -137,7 +137,7 @@ def build_xml(*, bench=True):
       <joint damping="{s["damping"]}" armature="{s["armature"]}" range="-150 150"/>
       <position kp="{s["kp"]}" forcerange="-{s["torque"]} {s["torque"]}" ctrlrange="-3 3"/>
     </default>''' for k, s in SERVO.items())
-    start_z = (THIGH + SHANK + FOOT_H) / 1000 + 0.002
+    start_z = (THIGH + SHANK + FOOT_H) / 1000 + (0.15 if hanging else 0.002)
     return f'''
 <mujoco model="bhaiped-{MODEL_REVISION}{'-bench' if bench else ''}">
   <compiler meshdir="{MESH_DIR}"/>
@@ -168,7 +168,7 @@ def build_xml(*, bench=True):
     <light pos="0.3 -0.3 0.8" dir="-0.3 0.3 -0.8" diffuse="0.6 0.6 0.6"/>
     <geom name="floor" type="plane" size="1 1 0.01" material="grid" rgba="1 1 1 1" contype="1" conaffinity="3" friction="{FRICTION} 0.01 0.001"/>
     <body name="pelvis" pos="0 0 {start_z}">
-      <freejoint/>
+      {'' if hanging else '<freejoint/>'}
       {_inertial(pelvis, np.zeros(3))}
       {_visual(meshes, "pelvis", bench=bench)}
       <site name="imu" group="4"/>{legs}
@@ -180,8 +180,8 @@ def build_xml(*, bench=True):
 </mujoco>'''
 
 
-def model(*, bench=True):
-    return mujoco.MjModel.from_xml_string(build_xml(bench=bench))
+def model(*, bench=True, hanging=False):
+    return mujoco.MjModel.from_xml_string(build_xml(bench=bench, hanging=hanging))
 
 
 def servo_to_ctrl(name, deg):
@@ -375,12 +375,15 @@ MANUAL_LEGS = (("Both legs", tuple(LEGS)), ("Left leg", ("LEFT",)), ("Right leg"
 MANUAL_STEP_DEG = 2
 
 
-def reset_demo_pose(m, d, index):
+def reset_demo_pose(m, d, index, *, hanging=False):
     """Start a static comparison with the left sole flat; then let physics take over."""
     _, seed, target = DEMO_POSES[index]
     mujoco.mj_resetData(m, d)
     d.qpos[m.jnt_qposadr[m.actuator_trnid[:, 0]]] = np.radians(seed)
     d.ctrl[:] = np.radians(seed if target is None else target)
+    if hanging:
+        mujoco.mj_forward(m, d)
+        return
     sole = m.geom("LEFT_sole").id
     mujoco.mj_kinematics(m, d)
     mujoco.mju_mat2Quat(d.qpos[3:7], d.geom_xmat[sole].reshape(3, 3).T.copy().ravel())
@@ -415,10 +418,10 @@ def manual_overlay(d, ids, group_index, side_index, pose):
     return "\n".join(lines)
 
 
-def live(*, demo_pose=None, manual=False):
+def live(*, demo_pose=None, manual=False, hanging=False):
     import glfw
     import mujoco.viewer
-    m = model()
+    m = model(hanging=hanging)
     d = mujoco.MjData(m)
     ids = {m.actuator(i).name: i for i in range(m.nu)}
     motor_geoms = []
@@ -442,7 +445,7 @@ def live(*, demo_pose=None, manual=False):
     pose = len(DEMO_POSES) - 1 if manual else demo_pose
     group_index = side_index = 0
     if pose is not None:
-        reset_demo_pose(m, d, pose)
+        reset_demo_pose(m, d, pose, hanging=hanging)
     else:
         threading.Thread(target=reader, daemon=True).start()
         first.wait(5)
@@ -460,8 +463,9 @@ def live(*, demo_pose=None, manual=False):
                 transparency = v.opt.flags[transparent_flag]
                 if pose is not None:
                     v.cam.azimuth, v.cam.elevation, v.cam.distance = 225, -12, 0.42
-                    v.cam.lookat[:] = [0, 0, 0.09]
+                    v.cam.lookat[:] = [0, 0, 0.22 if hanging else 0.09]
             start = time.monotonic() - d.time
+            last_status = -1
             while v.is_running():
                 behind = time.monotonic() - start - d.time
                 if behind > 0.2:  # the window was stalled (dragged, suspended): skip the gap, do not replay it
@@ -477,7 +481,7 @@ def live(*, demo_pose=None, manual=False):
                             v.opt.flags[transparent_flag] = transparency
                         elif pose is not None and key in (ord("["), ord("]")):
                             pose = (pose + (1 if key == ord("]") else -1)) % len(DEMO_POSES)
-                            reset_demo_pose(m, d, pose)
+                            reset_demo_pose(m, d, pose, hanging=hanging)
                             start = time.monotonic()
                         elif manual:
                             if key in (glfw.KEY_LEFT, glfw.KEY_RIGHT):
@@ -490,10 +494,20 @@ def live(*, demo_pose=None, manual=False):
                             elif key == glfw.KEY_SPACE:
                                 side_index = (side_index + 1) % len(MANUAL_LEGS)
                             elif key == glfw.KEY_HOME:
-                                reset_demo_pose(m, d, pose)
+                                reset_demo_pose(m, d, pose, hanging=hanging)
                                 start = time.monotonic()
                     while d.time < time.monotonic() - start:
                         mujoco.mj_step(m, d)
+                    if os.environ.get('BIPED_SIM_LOG') and int(d.time) != last_status:
+                        last_status = int(d.time)
+                        height, roll, pitch, contacts = status(m, d)
+                        lg, rg = (m.site(f'{leg}_sole').id for leg in ('LEFT', 'RIGHT'))
+                        left, right = d.site_xpos[lg], d.site_xpos[rg]
+                        clearances = []
+                        for leg in ('LEFT', 'RIGHT'):
+                            geom = m.geom(f'{leg}_sole').id
+                            clearances.append((d.geom_xpos[geom, 2] - np.abs(d.geom_xmat[geom].reshape(3, 3)[2]) @ m.geom_size[geom]) * 1000)
+                        print(f't={d.time:.1f}s height={height:.1f}mm roll={roll:.1f} pitch={pitch:.1f} contacts={contacts} right_x_from_left={(right[0]-left[0])*1000:.1f}mm sole_clearance_L/R={np.round(clearances, 1)}mm', flush=True)
                     transparency = v.opt.flags[transparent_flag]
                     text = diagnostics(m, d, v.user_scn, visible["mass"], visible["torque_table"],
                                        show_arcs=False, motor_geoms=motor_geoms)
@@ -502,7 +516,7 @@ def live(*, demo_pose=None, manual=False):
                         hint = manual_overlay(d, ids, group_index, side_index, pose)
                     elif pose is not None:
                         title = f"{pose + 1}/{len(DEMO_POSES)}  {DEMO_POSES[pose][0]}"
-                        hint = f"{title}\nSole contact: {status(m, d)[3]}\n[ / ]: switch poses (reset)"
+                        hint = f"{title}\n{'Pelvis fixed in air' if hanging else 'Sole contact: ' + status(m, d)[3]}\n[ / ]: switch poses (reset)"
                 font = mujoco.mjtFontScale.mjFONTSCALE_100
                 overlays = [(font, mujoco.mjtGridPos.mjGRID_TOPRIGHT, *text)]
                 if hint:
@@ -528,6 +542,8 @@ if __name__ == "__main__":
         except ValueError:
             sys.exit(f"--demo pose number must be between 1 and {len(DEMO_POSES)}")
         live(demo_pose=pose - 1)
+    elif sys.argv[1:2] == ["--hang"]:
+        live(demo_pose=len(DEMO_POSES) - 1, hanging=True)
     elif sys.argv[1:2] == ["--manual"]:
         live(manual=True)
     else:

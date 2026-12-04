@@ -1,0 +1,21 @@
+{
+  "name": "bhaiped-pose-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "model": "uv run --no-project --with mujoco==4.0.1 --with numpy python scripts/prepare_model.py",
+    "predev": "npm run model",
+    "dev": "vite --host 127.0.0.1",
+    "prebuild": "npm run model",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@mujoco/mujoco": "4.0.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

@@ -1,364 +1,58 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bhai-ped joint control</title>
-<style>
-  :root { color-scheme: dark; --bg:#14161a; --card:#1e2228; --line:#2f353e; --fg:#e6e8eb; --dim:#8b939e; --on:#3ddc84; --acc:#5aa9ff; --warn:#ff6b5a; }
-  * { box-sizing: border-box; }
-  body { margin:0; padding:12px; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
-  header, .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
-  h1 { font-size:17px; margin:0 auto 0 0; }
-  #link { font-size:12px; color:var(--dim); }
-  #link.bad { color:var(--warn); }
-  #link.ok { color:var(--on); }
-  button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font:inherit; cursor:pointer; touch-action:manipulation; }
-  button:active { background:var(--line); }
-  button.danger { border-color:var(--warn); color:var(--warn); }
-  button.primary { border-color:var(--acc); color:var(--acc); }
-  button.go { border-color:var(--on); color:var(--on); }
-  input[type=text] { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; width:14ch; }
-  select { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
-  .linklegs { display:flex; align-items:center; gap:8px; }
-  .legs { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; }
-  body.offline .live { opacity:.45; pointer-events:none; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0 0 8px; }
-  .servo { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
-  .servo.on { border-color:var(--on); }
-  .top { display:flex; align-items:baseline; gap:8px; }
-  .name { font-weight:600; }
-  .ch { color:var(--dim); font-size:12px; }
-  .val { margin-left:auto; font:600 20px ui-monospace, monospace; }
-  input[type=range] { width:100%; height:36px; margin:4px 0; accent-color:var(--acc); }
-  .speed { display:flex; align-items:center; gap:8px; flex:1; min-width:240px; }
-  .speed input { flex:1; margin:0; }
-  .speed span { font:13px ui-monospace, monospace; min-width:9ch; }
-  .row { display:flex; gap:6px; }
-  .row button { flex:1; padding:8px 0; font-family:ui-monospace, monospace; }
-  .row .pwr { flex:1.4; }
-  .servo.on .pwr { background:var(--on); color:#06210f; border-color:var(--on); font-weight:600; }
-  .pose { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
-  .pose .pname { flex:1; text-align:left; }
-  .pose code { color:var(--dim); font-size:12px; flex:2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .note { color:var(--dim); font-size:12px; }
-  .stance { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:12px; }
-  .stance .speed { margin-bottom:4px; }
-  .stance .speed b { min-width:7ch; font-weight:600; }
-  .flips { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-top:6px; }
-  .flips label { display:flex; align-items:center; gap:4px; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a19">
+  <link rel="icon" href="data:,">
+  <title>Bhai-ped · Pose Studio</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/layout.css">
 </head>
-<body class="offline">
-<header>
-  <h1>Bhai-ped joint control</h1>
-  <span id="link">not connected</span>
-  <button id="connect" class="primary">Connect</button>
-  <button id="alloff" class="danger" disabled>ALL OFF</button>
-</header>
+<body>
+  <header class="topbar">
+    <div class="brand"><strong>Bhai-ped Pose Studio</strong></div>
+    <div class="top-actions"><span id="connection-status" class="connection"><i></i> Robot disconnected</span><button id="connect" class="button secondary">Connect robot</button><button id="all-off" class="button danger" disabled>Servos off</button></div>
+  </header>
+  <main class="workspace">
+    <section class="view-panel panel">
+      <div class="view-head"><div><h1>Simulation</h1></div><span id="sim-status" class="sim-status"><i></i> Loading simulation</span></div>
+      <div class="viewport" id="viewport">
+        <div class="viewport-label"><span class="corner-icon">✳</span> MUJOCO PHYSICS <span class="label-divider">/</span> <span id="mode-label">ON FLOOR</span></div>
+        <div id="view-error" class="view-error" hidden></div>
+        <div class="view-hint">Drag to orbit <span>·</span> Scroll to zoom</div>
+        <div class="view-actions"><button id="reset-sim" class="icon-button" title="Reset simulation" aria-label="Reset simulation">↺</button><button id="reset-camera" class="icon-button" title="Reset camera" aria-label="Reset camera">⌂</button></div>
+      </div>
+      <div class="view-footer"><div class="legend"><span class="legend-dot"></span> Center of mass <span class="legend-tip">Estimated</span></div><div class="load-legend" aria-label="Servo load: green low, amber high, red at limit"><span>Servo load</span><i></i><i></i><i></i></div><div class="view-options"><label class="toggle-label" title="Fix the pelvis above the floor"><input id="supported" type="checkbox"><span class="toggle"></span> On stand</label><label class="toggle-label"><input id="torque-toggle" type="checkbox"><span class="toggle"></span> Show torque</label></div></div>
+      <div id="torque-panel" class="torque-panel" hidden><div class="section-title"><div><h3>Servo torque</h3></div><span class="legend-scale"><i></i> Low <i></i> High <i></i> Limit</span></div><div id="torque-grid" class="torque-grid"></div><p class="microcopy">Estimated from the model. Red shows requested torque at or above the model’s limit.</p></div>
+    </section>
 
-<div class="bar live">
-  <button id="allon" class="go">All ON</button>
-  <button id="straight">Straight (all 0°)</button>
-  <label class="linklegs">Link legs
-    <select id="linklegs"><option value="0">Off</option><option value="-1">Mirror</option><option value="1">Same way</option></select>
-  </label>
-  <label class="speed">Speed <input id="speed" type="range" min="10" max="300" step="10" value="60"><span id="speedval"></span></label>
-</div>
+    <aside class="control-panel">
+      <section class="panel editor">
+        <div class="section-title"><div><h2>Pose editor</h2></div><button id="reset-pose" class="text-button">Reset pose</button></div>
 
-<div class="stance live">
-  <h2>Stance</h2>
-  <label class="speed"><b>Crouch</b> <input id="crouch" type="range" min="0" max="35" step="1" value="0"><span id="crouchval"></span></label>
-  <label class="speed"><b>Lean</b> <input id="lean" type="range" min="-15" max="15" step="0.5" value="0"><span id="leanval"></span></label>
-  <div class="flips" id="flips"><span class="note">Reverse direction:</span></div>
-  <p class="note" style="margin:6px 0 0">Crouch bends hip θ and knee θ on both legs. There is no ankle pitch, so the shanks stay vertical: the feet stay flat and the body upright while the hips drop and shift along the feet.
-  Lean adds to both ankle rolls and tips the whole robot sideways. If a joint moves the wrong way, tick its box. Hip roll is not touched.</p>
-</div>
 
-<div class="legs live">
-  <section><h2>Left leg</h2><div id="left"></div></section>
-  <section><h2>Right leg</h2><div id="right"></div></section>
-</div>
+        <div class="segmented" id="leg-picker"><button data-leg="left" class="selected">Left leg</button><button data-leg="right">Right leg</button><button data-leg="both">Both legs</button></div>
+        <div class="joint-list" id="joint-list"></div>
+        <div class="nudger"><button data-step="-5" title="Decrease 5 degrees">−5°</button><button data-step="-1" title="Decrease 1 degree">−1°</button><div><span id="selected-joint">LEFT HIP ROLL</span><strong id="selected-value">0°</strong></div><button data-step="1" title="Increase 1 degree">+1°</button><button data-step="5" title="Increase 5 degrees">+5°</button></div>
+        <div class="editor-bottom"><label class="toggle-label"><input id="mirror" type="checkbox" checked><span class="toggle"></span> Mirror when both selected</label><span class="microcopy">↑ ↓ nudge · Shift = 5°</span></div>
+        <div class="quick-adjust"><div class="quick-row"><span>Crouch</span><button data-group="crouch" data-direction="-1">Less</button><button data-group="crouch" data-direction="1">More</button></div><div class="quick-row"><span>Weight shift</span><button data-group="shift" data-direction="1">Left</button><button data-group="shift" data-direction="-1">Right</button></div></div>
+        <details class="joint-details"><summary>All joint values <span>EDIT INDIVIDUALLY</span></summary><div class="joint-table-head"><span>JOINT</span><span>LEFT</span><span>RIGHT</span></div><div id="joint-inputs"></div></details>
+      </section>
 
-<h2 style="margin-top:14px">Poses</h2>
-<div class="bar">
-  <input id="posename" type="text" placeholder="pose name">
-  <button id="save">Save current</button>
-  <button id="copy">Copy all</button>
-</div>
-<div id="poses"></div>
+      <section class="panel robot-panel">
+        <div class="section-title"><div><h2>Robot control</h2></div><span id="control-badge" class="badge">SIM ONLY</span></div>
 
-<p class="note">Angles are joint angles from the calibrated straight pose (0° = straight), with the zero offsets applied on the board.
-Each slider only goes as far as that servo can reach. Moves ramp at the set speed; a joint that was OFF jumps straight to its angle when switched on.
-Positive is the servo's own positive direction, so mirrored joints on the two legs may need opposite signs.
-Link legs makes a joint's slider and ± buttons drive the same joint on the other leg too: Mirror sends it the opposite angle (both legs make the same movement), Same way sends it the same angle (both legs swing to one side). The other joint has to be ON to move.
-Poses are kept in this browser. Connect to Bhai-ped using Chrome or Chromium with Web Bluetooth.</p>
-
-<script>
-const SERVOS = [
-  { ch: 0,  name: 'Hip roll',  side: 'left' },
-  { ch: 1,  name: 'Hip pitch', side: 'left' },
-  { ch: 2,  name: 'Knee',      side: 'left' },
-  { ch: 3,  name: 'Ankle roll', side: 'left' },
-  { ch: 8,  name: 'Hip roll',  side: 'right' },
-  { ch: 9,  name: 'Hip pitch', side: 'right' },
-  { ch: 10, name: 'Knee',      side: 'right' },
-  { ch: 11, name: 'Ankle roll', side: 'right' },
-];
-const $ = (s) => document.querySelector(s);
-const link = $('#link');
-const sign = (v) => (v > 0 ? '+' : '') + v.toFixed(1);
-function status(text, cls = '') { link.textContent = text; link.className = cls; }
-
-// ---- Bluetooth link ----
-const SERVICE_UUID = '4f994a00-0900-4e16-91e2-1dd106e5f87d';
-const COMMAND_UUID = '4f994a01-0900-4e16-91e2-1dd106e5f87d';
-const STATE_UUID = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
-const connectButton = $('#connect');
-const allOffButton = $('#alloff');
-let device = null, writer = null;
-const enc = new TextEncoder();
-// Latest-wins: one pending command per key, so dragging never queues stale positions.
-const pending = new Map();
-let flushing = false;
-
-function send(key, line) {
-  if (!writer) return;
-  pending.delete(key);
-  pending.set(key, line);
-  flush();
-}
-async function flush() {
-  if (flushing) return;
-  flushing = true;
-  while (pending.size && writer) {
-    const connection = writer;
-    const [key, line] = pending.entries().next().value;
-    pending.delete(key);
-    try { await connection.writeValueWithResponse(enc.encode(line)); }
-    catch (e) { if (writer === connection) lost(e); }
-  }
-  flushing = false;
-}
-
-function syncState(line) {
-  const parts = line.slice(2).split(';').map((p) => p.split(',').map(Number));
-  if (!line.startsWith('T ') || parts.length !== 3 || parts.some((p) => p.length !== 16 || !p.every(Number.isFinite))) {
-    throw new Error('Invalid joint state from Bhai-ped');
-  }
-  const [targets, ons, offsets] = parts;
-  for (const s of SERVOS) {
-    s.limits(-90 - offsets[s.ch], 90 - offsets[s.ch]);
-    s.deg = targets[s.ch]; s.on = !!ons[s.ch]; s.show();
-  }
-}
-
-function disconnected() { lost(); }
-
-function lost(e) {
-  const previous = device;
-  device = null; writer = null; pending.clear();
-  if (previous) {
-    previous.removeEventListener('gattserverdisconnected', disconnected);
-    if (previous.gatt.connected) previous.gatt.disconnect();
-  }
-  document.body.classList.add('offline');
-  status('disconnected' + (e ? ': ' + e.message : ''), 'bad');
-  connectButton.disabled = false;
-  connectButton.textContent = 'Connect';
-  allOffButton.disabled = true;
-}
-
-async function connect() {
-  if (!navigator.bluetooth) { status('Web Bluetooth is unavailable in this browser', 'bad'); return; }
-  connectButton.disabled = true;
-  let selected;
-  try {
-    selected = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] });
-    device = selected;
-    selected.addEventListener('gattserverdisconnected', disconnected);
-    status('connecting to Bhai-ped…');
-    const server = await selected.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE_UUID);
-    const command = await service.getCharacteristic(COMMAND_UUID);
-    const state = await service.getCharacteristic(STATE_UUID);
-    const value = await state.readValue();
-    if (device !== selected) return;
-    syncState(new TextDecoder().decode(value));
-    writer = command;
-    document.body.classList.remove('offline');
-    status('connected', 'ok');
-    connectButton.textContent = 'Connected';
-    allOffButton.disabled = false;
-    send('V', 'V ' + $('#speed').value);
-  } catch (e) {
-    if (selected && device !== selected) return;
-    if (!selected && e.name === 'NotFoundError') { connectButton.disabled = false; return; }
-    lost(e);
-  }
-}
-connectButton.addEventListener('click', connect);
-
-// ---- joints ----
-function build(s) {
-  s.deg = 0; s.on = false; s.min = -90; s.max = 90;
-  const el = document.createElement('div');
-  el.className = 'servo';
-  el.innerHTML = `
-    <div class="top">
-      <span class="name">${s.name}</span><span class="ch">ch ${s.ch}</span><span class="ch range"></span>
-      <span class="val"></span>
-    </div>
-    <input type="range" step="0.5">
-    <div class="row">
-      <button data-d="-5">−5</button><button data-d="-1">−1</button>
-      <button class="pwr">OFF</button>
-      <button data-d="1">+1</button><button data-d="5">+5</button>
-    </div>`;
-  const range = el.querySelector('input'), pwr = el.querySelector('.pwr');
-  s.limits = (lo, hi) => {
-    s.min = Math.max(-90, lo); s.max = Math.min(90, hi);
-    range.min = s.min; range.max = s.max;
-    el.querySelector('.range').textContent = `${s.min}…${s.max}°`;
-  };
-  s.show = () => {
-    range.value = s.deg;
-    el.querySelector('.val').textContent = sign(s.deg) + '°';
-    el.classList.toggle('on', s.on);
-    pwr.textContent = s.on ? 'ON' : 'OFF';
-  };
-  s.push = () => send(s.ch, s.on ? `J ${s.ch} ${s.deg}` : `O ${s.ch}`);
-  s.set = (deg) => {
-    s.deg = Math.min(s.max, Math.max(s.min, Math.round(deg * 2) / 2));
-    s.show();
-    if (s.on) s.push();
-  };
-  // A move made on this joint's own slider or ± buttons. With "Link legs" on, the same joint on the other leg follows:
-  // Mirror gives it the opposite angle (the servos are mounted mirrored, so both legs make the same movement),
-  // Same way gives it the same angle. Both stay inside the range the two servos share, so the pair never drifts apart.
-  s.drive = (deg) => {
-    const f = +$('#linklegs').value;
-    if (!f) return s.set(deg);
-    const o = SERVOS.find((x) => x.name === s.name && x.side !== s.side);
-    const lo = Math.max(s.min, f < 0 ? -o.max : o.min), hi = Math.min(s.max, f < 0 ? -o.min : o.max);
-    s.set(Math.min(hi, Math.max(lo, deg)));
-    o.set(f * s.deg);
-  };
-  range.addEventListener('input', () => s.drive(+range.value));
-  el.querySelectorAll('[data-d]').forEach((b) =>
-    b.addEventListener('click', () => s.drive(s.deg + +b.dataset.d)));
-  pwr.addEventListener('click', () => { s.on = !s.on; s.show(); s.push(); });
-  $('#' + s.side).appendChild(el);
-  s.limits(-90, 90);
-  s.show();
-}
-SERVOS.forEach(build);
-
-allOffButton.addEventListener('click', () => {
-  for (const s of SERVOS) { s.on = false; s.show(); }
-  pending.clear();
-  send('all', 'O');
-});
-$('#allon').addEventListener('click', () => {
-  for (const s of SERVOS) { s.on = true; s.show(); s.push(); }
-});
-$('#straight').addEventListener('click', () => {
-  SERVOS.forEach((s) => s.set(0));
-  $('#crouch').value = 0; $('#lean').value = 0; showStance();
-});
-
-const speed = $('#speed');
-function showSpeed() { $('#speedval').textContent = speed.value + ' °/s'; }
-speed.addEventListener('input', () => { showSpeed(); send('V', 'V ' + speed.value); });
-showSpeed();
-
-// ---- stance: crouch drives hip pitch + knee, lean drives the ankle rolls ----
-// The ankles only roll, so the foot is square to the shank in pitch: with flat feet the shank is vertical,
-// the thigh swings θ and the knee takes the same θ back.
-const LINK = 59.625; // mm, thigh = shank
-// k = multiple of the crouch angle, lean = gets the lean angle, sign = default direction (a guess, flip in the UI)
-const STANCE = [
-  { ch: 1,  label: 'L hip',        k: 1, lean: 0, sign: 1 },
-  { ch: 2,  label: 'L knee',       k: 1, lean: 0, sign: -1 },
-  { ch: 3,  label: 'L ankle roll', k: 0, lean: 1, sign: 1 },
-  { ch: 9,  label: 'R hip',        k: 1, lean: 0, sign: -1 },
-  { ch: 10, label: 'R knee',       k: 1, lean: 0, sign: 1 },
-  { ch: 11, label: 'R ankle roll', k: 0, lean: 1, sign: -1 },
-];
-const FLIPKEY = 'bhaiped-flips';
-let flips = {};
-try { flips = JSON.parse(localStorage.getItem(FLIPKEY)) || {}; } catch (e) {}
-const crouch = $('#crouch'), lean = $('#lean');
-
-function applyStance() {
-  const th = +crouch.value, ph = +lean.value;
-  const drop = LINK * (1 - Math.cos(th * Math.PI / 180));
-  const shift = LINK * Math.sin(th * Math.PI / 180);
-  $('#crouchval').textContent = `${th}° (−${drop.toFixed(1)} mm, hips shift ${shift.toFixed(1)} mm)`;
-  $('#leanval').textContent = sign(ph) + '°';
-  for (const j of STANCE) {
-    const dir = j.sign * (flips[j.ch] ? -1 : 1);
-    SERVOS.find((s) => s.ch === j.ch).set(dir * (j.k * th + j.lean * ph));
-  }
-}
-function showStance() { // labels only, without moving anything
-  $('#crouchval').textContent = crouch.value + '°';
-  $('#leanval').textContent = sign(+lean.value) + '°';
-}
-crouch.addEventListener('input', applyStance);
-lean.addEventListener('input', applyStance);
-for (const j of STANCE) {
-  const lab = document.createElement('label'), box = document.createElement('input');
-  box.type = 'checkbox'; box.checked = !!flips[j.ch];
-  box.addEventListener('change', () => {
-    flips[j.ch] = box.checked;
-    try { localStorage.setItem(FLIPKEY, JSON.stringify(flips)); } catch (e) {}
-    applyStance();
-  });
-  lab.append(box, j.label);
-  $('#flips').appendChild(lab);
-}
-showStance();
-
-// ---- poses (joint angles in SERVOS order, kept in localStorage) ----
-const KEY = 'bhaiped-poses';
-let poses = [];
-try { poses = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(poses)); } catch (e) {} };
-
-function drawPoses() {
-  const box = $('#poses');
-  box.textContent = '';
-  poses.forEach((p, i) => {
-    const row = document.createElement('div');
-    row.className = 'pose';
-    const go = document.createElement('button');
-    go.className = 'pname go'; go.textContent = p.name;
-    go.title = 'Move the joints that are ON to this pose';
-    go.addEventListener('click', () => SERVOS.forEach((s, k) => s.set(p.deg[k])));
-    const code = document.createElement('code');
-    code.textContent = p.deg.join(', ');
-    const del = document.createElement('button');
-    del.textContent = '✕'; del.title = 'Delete pose';
-    del.addEventListener('click', () => { poses.splice(i, 1); persist(); drawPoses(); });
-    row.append(go, code, del);
-    box.appendChild(row);
-  });
-}
-$('#save').addEventListener('click', () => {
-  const name = $('#posename').value.trim() || 'pose ' + (poses.length + 1);
-  poses.push({ name, deg: SERVOS.map((s) => s.deg) });
-  $('#posename').value = '';
-  persist(); drawPoses();
-});
-$('#copy').addEventListener('click', async () => {
-  const t = '// joint angles from straight, order: L hip roll, L hip pitch, L knee, L ankle roll, R hip roll, R hip pitch, R knee, R ankle roll\n' +
-    poses.map((p) => `{${p.deg.join(', ')}}, // ${p.name}`).join('\n');
-  try { await navigator.clipboard.writeText(t); $('#copy').textContent = 'Copied'; }
-  catch (e) { $('#copy').textContent = 'Copy failed'; }
-  setTimeout(() => ($('#copy').textContent = 'Copy all'), 1200);
-});
-drawPoses();
-</script>
+        <div class="live-row"><div><strong>Live control</strong><small id="live-help">Off · simulation only</small></div><label class="toggle-label"><input id="live-control" type="checkbox" disabled aria-label="Live robot control"><span class="toggle large"></span></label></div>
+        <div class="robot-actions"><button id="apply" class="button primary" disabled>Apply current pose</button><button id="read-pose" class="button secondary" disabled>Read robot targets</button></div>
+        <label class="speed-row">Robot speed <input id="speed" type="number" min="1" max="1000" step="1" value="60"> <span>°/s</span></label>
+        <p class="microcopy">Robot values are commanded targets, not measured joint positions. Applying a pose enables the eight servos.</p>
+        <details class="joint-details"><summary>Individual servo power <span>ADVANCED</span></summary><div id="power-list" class="power-list"></div></details>
+      </section>
+      <section class="panel poses-panel"><div class="section-title"><div><h2>Saved poses <span id="pose-count" class="count">0</span></h2></div><div><button id="copy-current" class="text-button">Copy current</button><button id="copy-all" class="text-button">Copy all</button></div></div><div class="save-row"><input id="pose-name" maxlength="60" placeholder="Name this pose" aria-label="Pose name"><button id="save-pose" class="button secondary">Save pose</button></div><div id="pose-list" class="pose-list"></div></section>
+    </aside>
+  </main>
+  <footer><span>Model is an estimate · Check your robot with support</span><span id="notice" role="status" aria-live="polite"></span></footer>
+  <script type="module" src="/web/app.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ PELVIS = [
     (2.7, (37.9, 19.0, -40.8)),
     (13.4, (-33.0, 30.2, 20.2)),    # MG90S hip roll servos
     (13.4, (33.0, 30.2, 20.2)),
-    (140.0, (0, -15, -10.4)),       # ELECTRONICS (assumed)
+    (300.0, (0, -15, -10.4)),       # ELECTRONICS: estimated mass; position still assumed
 ]
 
 # One leg, by the DH frame the part moves with: 1 hip roll link, 2 thigh, 3 shank, 4 foot.

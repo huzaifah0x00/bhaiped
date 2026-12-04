@@ -1,0 +1,44 @@
+:root { font-family: system-ui, sans-serif; background: #f5f5f5; }
+.topbar { height: 48px; padding: 0 12px; }
+.brand strong { font: 650 16px system-ui; letter-spacing: 0; }
+.workspace {
+  max-width: none;
+  height: calc(100dvh - 72px);
+  padding: 8px;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);
+  align-items: stretch;
+}
+.panel { border-radius: 6px; box-shadow: none; border-color: #ddd; }
+.view-panel { display: flex; flex-direction: column; overflow: auto; }
+.view-head, .view-footer, .torque-panel { padding: 8px 12px; }
+.view-head h1, .section-title h2 { font: 650 16px system-ui; letter-spacing: 0; }
+.sim-status, .badge { padding: 3px 6px; border-radius: 3px; }
+.viewport { flex: 1 0 220px; height: auto; }
+.control-panel { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
+.editor, .robot-panel, .poses-panel { padding: 9px 12px; }
+.segmented, .joint-list, .save-row, .editor-bottom, .speed-row { margin-top: 7px; }
+.segmented button, .joint-select, .button { padding: 5px 8px; border-radius: 4px; }
+.joint-list, .joint-details, .quick-adjust { margin: 6px 0; }
+.joint-details, .quick-adjust { padding-top: 6px; }
+.nudger { padding: 3px; border-radius: 4px; }
+.nudger button { height: 30px; }
+.quick-adjust { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-row { grid-template-columns: 1fr auto auto; gap: 3px; margin: 0; }
+.quick-row button { padding: 4px; }
+.quick-row span { white-space: nowrap; }
+.live-row { padding: 5px 0; margin: 4px 0; }
+.robot-panel .microcopy { margin: 5px 0; }
+.pose-list { margin-top: 5px; }
+.empty { padding: 3px 0; }
+footer { max-width: none; height: 24px; padding: 2px 12px; }
+@media (max-width: 640px) {
+  .workspace { height: auto; }
+  .topbar { height: auto; min-height: 48px; }
+  .viewport { flex: none; height: 40dvh; min-height: 220px; }
+  .control-panel { overflow: visible; }
+  footer { height: auto; }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  .workspace { display: grid; }
+}

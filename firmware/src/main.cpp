@@ -12,7 +12,7 @@ const uint8_t LEFT_HIP = 1;
 const uint8_t LEFT_HIP_ROLL = 0;
 
 // 4-7 are unused for some reason.
-const uint8_t RIGHT_ANKLE = 11; // missing
+const uint8_t RIGHT_ANKLE = 11;
 const uint8_t RIGHT_KNEE = 10;
 const uint8_t RIGHT_HIP = 9;
 const uint8_t RIGHT_HIP_ROLL = 8;
@@ -23,8 +23,8 @@ float currentAngle[16]; // last commanded angle per channel (before offset)
 // Re-tuned 2026-12-01 for the ankle-roll build; same set as servo-control/src/main.cpp.
 // LEFT_ANKLE and RIGHT_ANKLE are now ankle ROLL (there is no ankle pitch).
 const float ZERO_OFFSETS[16] = {
-    +5.0,       // 0  LEFT_HIP_ROLL
-    -20,      // 1  LEFT_HIP
+    0,       // 0  LEFT_HIP_ROLL
+    +10,      // 1  LEFT_HIP
     -16.0,      // 2  LEFT_KNEE
     -20.5,      // 3  LEFT_ANKLE (roll)
     0, 0, 0, 0, // 4-7 unused
@@ -133,7 +133,8 @@ void setStandingPosition()
   setPose(STANDING_POSE);
 }
 
-void setLeanLeftPosition() {
+void setLeanLeftPosition()
+{
   setPose({});
 }
 
@@ -147,16 +148,10 @@ void setup()
   setBasePosition();
   delay(1000);
   setStandingPosition();
-  // delay(1000);
 }
 
 void loop()
 {
-  // stepLeg(true); // left
-  // delay(500);
-  // stepLeg(false); // right
-  // delay(500);
-
   // Hand the servos to the BLE controller. This never returns.
   servoControl(pca, ZERO_OFFSETS, currentAngle, limitJointAngle);
 }
