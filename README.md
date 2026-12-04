@@ -28,15 +28,15 @@ pio run -t upload
 
 In Pose Studio, connect to **Bhai-ped** and enter `638204` if prompted. Use **Read robot targets** to copy the commanded angles and **Apply current pose** to move the robot. Live control starts off. If Web Bluetooth is unavailable on Linux, enable **Experimental Web Platform features** in `chrome://flags` and restart Chrome.
 
-For later uploads on Linux with NetworkManager, run `pio device monitor` once to read the `biped-ota` password from the boot log and save the hotspot connection. Run `./tools/upload-ota.sh` from `firmware/` to build, upload, and restore your Wi-Fi.
+### Upload over Wi-Fi
 
-## How we iterate
+On Linux with NetworkManager, save `biped-ota` with password `bhaiped-ota`. From `firmware/`, run:
 
-Early MuJoCo gait tests showed tipping and foot drag. The current PETG build uses ankle roll for sideways weight shifts. [Early gait tests](firmware/sim/videos/README.md)
+```sh
+./tools/upload-ota.sh
+```
 
-Try poses in MuJoCo to check foot contact and estimated servo torque. With the robot supported, verify joint directions, zero offsets, and travel. To make a tested pose the startup pose, use **Copy current**, update `STANDING_POSE` in [`main.cpp`](firmware/src/main.cpp), and reflash.
-
-Standing and balance are the current focus. The course goal is six 30 mm strides using inverse kinematics.
+The script builds, uploads, and restores your Wi-Fi. For the first upgrade from older firmware, use its saved Wi-Fi profile or flash over USB, then update the saved password.
 
 ## Other tools
 

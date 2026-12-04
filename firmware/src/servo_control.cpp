@@ -7,9 +7,7 @@
 #include <mutex>
 #ifdef BIPED_OTA
 #include <ArduinoOTA.h>
-#include <Preferences.h>
 #include <WiFi.h>
-#include <esp_system.h>
 #endif
 #endif
 
@@ -39,25 +37,14 @@ std::mutex servoMutex;
 #ifdef BIPED_OTA
 void startOta()
 {
-  Preferences prefs;
-  if (!prefs.begin("biped-ota") || !WiFi.mode(WIFI_AP))
+  if (!WiFi.mode(WIFI_AP))
     return;
 
-  String password = prefs.getString("password", "");
-  if (password.isEmpty())
-  {
-    char generated[25];
-    snprintf(generated, sizeof(generated), "%08lx%08lx%08lx", (unsigned long)esp_random(),
-             (unsigned long)esp_random(), (unsigned long)esp_random());
-    if (prefs.putString("password", generated) != sizeof(generated) - 1)
-      return;
-    password = generated;
-  }
-
   const char ssid[] = "biped-ota";
-  if (WiFi.softAP(ssid, password.c_str()))
+  const char password[] = "bhaiped-ota";
+  if (WiFi.softAP(ssid, password))
   {
-    Serial.printf("Wi-Fi %s %s\n", ssid, password.c_str());
+    Serial.printf("Wi-Fi %s\n", ssid);
     ArduinoOTA.setMdnsEnabled(false);
     ArduinoOTA.onEnd([] {
       // Keep the hotspot up while TCP finishes delivering the final OTA reply.
