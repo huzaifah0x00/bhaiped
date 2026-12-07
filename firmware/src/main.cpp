@@ -43,7 +43,7 @@ constexpr float JOINT_LIMITS[16][2] = {
     {-180, 180}, // 3  LEFT_ANKLE_ROLL
     {-180, 180}, {-180, 180}, {-180, 180}, {-180, 180}, // 4–7 unused
     {-180, 180}, // 8  RIGHT_HIP_ROLL
-    {-45, 45},   // 9  RIGHT_HIP (reverse limit provisional)
+    {-45, 90},   // 9  RIGHT_HIP (reverse limit provisional)
     {-180, 180}, // 10 RIGHT_KNEE
     {-180, 180}, // 11 RIGHT_ANKLE_ROLL
     {-180, 180}, {-180, 180}, {-180, 180}, {-180, 180}, // 12–15 unused
@@ -135,7 +135,7 @@ void setStandingPosition()
 
 void setLeanLeftPosition()
 {
-  setPose({});
+  setPose({10, -15, 5, -10, 10, 45, -45, -10});
 }
 
 void setup()
@@ -148,6 +148,8 @@ void setup()
   setBasePosition();
   delay(1000);
   setStandingPosition();
+  delay(1000);
+  setLeanLeftPosition();
 }
 
 void loop()

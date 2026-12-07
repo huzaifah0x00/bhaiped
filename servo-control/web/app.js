@@ -7,7 +7,8 @@ const jointLabels = ['L hip roll', 'L hip pitch', 'L knee', 'L ankle roll', 'R h
 const poseKey = 'bhaiped-poses';
 const SERVICE = '4f994a00-0900-4e16-91e2-1dd106e5f87d', COMMAND = '4f994a01-0900-4e16-91e2-1dd106e5f87d', STATE = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
 let draft = Array(8).fill(0), leg = 'left', selected = 0;
-let limits = channels.map(ch => ch === 9 ? [-45, 45] : [-90, 90]);
+const jointLimits = channels.map(ch => ch === 9 ? [-45, 90] : [-90, 90]);
+let limits = jointLimits;
 let powered = Array(8).fill(false), robotTargets = null;
 let device = null, writer = null, stateReader = null, live = false, sending = false;
 let pending = new Map();
@@ -91,7 +92,10 @@ function parseState(text) {
 function recordState(text) {
   const [targets, on, offsets] = parseState(text);
   robotTargets = channels.map(ch => targets[ch]); powered = channels.map(ch => Boolean(on[ch]));
-  limits = channels.map(ch => [Math.max(-90, -90 - offsets[ch], ch === 9 ? -45 : -90), Math.min(90, 90 - offsets[ch], ch === 9 ? 45 : 90)]);
+  limits = channels.map((ch, i) => {
+    const [min, max] = jointLimits[i];
+    return [Math.max(min, -90 - offsets[ch]), Math.min(max, 90 - offsets[ch])];
+  });
   renderEditor();
 }
 function setLive(value) {
