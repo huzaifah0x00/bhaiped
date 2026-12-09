@@ -22,9 +22,6 @@ lift = np.array([12.11, -33.89, -18.52, -23.27, 23.70, 43.83, 14.02, -28.11])
 def model_angles(servo_angles, mirror=False):
     if mirror:
         servo_angles = -np.r_[servo_angles[4:], servo_angles[:4]]
-    # Exactly match firmware's right-hip joint limit, before servo conversion.
-    servo_angles = servo_angles.copy()
-    servo_angles[5] = np.clip(servo_angles[5], -45, 45)
     return np.radians(servo_angles * [1, 1, 1, 1, -1, -1, -1, -1])
 
 

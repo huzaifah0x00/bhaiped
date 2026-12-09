@@ -45,11 +45,23 @@
 
         <div class="live-row"><div><strong>Live control</strong><small id="live-help">Off · simulation only</small></div><label class="toggle-label"><input id="live-control" type="checkbox" disabled aria-label="Live robot control"><span class="toggle large"></span></label></div>
         <div class="robot-actions"><button id="apply" class="button primary" disabled>Apply current pose</button><button id="read-pose" class="button secondary" disabled>Read robot targets</button></div>
-        <label class="speed-row">Robot speed <input id="speed" type="number" min="1" max="1000" step="1" value="60"> <span>°/s</span></label>
+        <label class="speed-row">Robot speed <input id="speed" type="number" min="1" max="1000" step="1" value="10"> <span>°/s</span></label>
         <p class="microcopy">Robot values are commanded targets, not measured joint positions. Applying a pose enables the eight servos.</p>
         <details class="joint-details"><summary>Individual servo power <span>ADVANCED</span></summary><div id="power-list" class="power-list"></div></details>
       </section>
       <section class="panel poses-panel"><div class="section-title"><div><h2>Saved poses <span id="pose-count" class="count">0</span></h2></div><div><button id="copy-current" class="text-button">Copy current</button><button id="copy-all" class="text-button">Copy all</button></div></div><div class="save-row"><input id="pose-name" maxlength="60" placeholder="Name this pose" aria-label="Pose name"><button id="save-pose" class="button secondary">Save pose</button></div><div id="pose-list" class="pose-list"></div></section>
+      <section class="panel poses-panel">
+        <div class="section-title"><h2>Animation</h2></div>
+        <p class="microcopy">Use Add on saved poses to build a simulation preview.</p>
+        <ol id="animation-list" class="pose-list"></ol>
+        <div class="animation-actions">
+          <button id="play-animation" class="button secondary" disabled>Play in simulation</button>
+          <button id="play-robot-animation" class="button secondary" disabled>Play on robot</button>
+        </div>
+        <p id="animation-status" class="microcopy" role="status" hidden></p>
+        <div class="save-row"><input id="animation-name" maxlength="60" placeholder="Name this animation" aria-label="Animation name"><button id="save-animation" class="button secondary" disabled>Save animation</button></div>
+        <div id="saved-animations" class="pose-list" aria-label="Saved animations"></div>
+      </section>
     </aside>
   </main>
   <footer><span>Model is an estimate · Check your robot with support</span><span id="notice" role="status" aria-live="polite"></span></footer>

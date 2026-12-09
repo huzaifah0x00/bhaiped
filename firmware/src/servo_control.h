@@ -25,10 +25,8 @@
 
 #include <Adafruit_PWMServoDriver.h>
 
-using JointClamp = float (*)(uint8_t, float);
-
 // pca          the servo driver, already set up (begin, oscillator frequency, 50 Hz)
 // zeroOffsets  ZERO_OFFSETS, one per channel
 // servoAngle   the angle each channel was last set to, 90 = straight (currentAngle)
 [[noreturn]] void servoControl(Adafruit_PWMServoDriver &pca, const float zeroOffsets[16],
-                               const float servoAngle[16], JointClamp clamp = nullptr);
+                               const float servoAngle[16]);

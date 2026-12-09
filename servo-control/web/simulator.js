@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import loadMujoco from '@mujoco/mujoco';
 import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
 
@@ -18,7 +19,7 @@ function torqueColor(usage) {
 export class Simulator {
   constructor(container, onTorque) {
     this.container = container; this.onTorque = onTorque; this.targets = Array(8).fill(0);
-    this.driven = Array(8).fill(0); this.showTorque = false; this.supported = false; this.speed = 60;
+    this.driven = Array(8).fill(0); this.showTorque = false; this.supported = false; this.speed = 10;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#e8eee9');
     this.camera = new THREE.PerspectiveCamera(35, 1, .002, 30); this.camera.up.set(0, 0, 1);
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -73,9 +74,10 @@ export class Simulator {
     for (let i = 0; i < m.ngeom; i++) {
       if (m.geom_type[i] !== 7 || m.geom_group[i] !== 0) continue;
       const meshId = m.geom_dataid[i], v0 = m.mesh_vertadr[meshId], nv = m.mesh_vertnum[meshId], f0 = m.mesh_faceadr[meshId], nf = m.mesh_facenum[meshId];
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(m.mesh_vert.slice(v0 * 3, (v0 + nv) * 3)), 3));
-      geometry.setIndex(Array.from(m.mesh_face.slice(f0 * 3, (f0 + nf) * 3))); geometry.computeVertexNormals();
+      const indexed = new THREE.BufferGeometry();
+      indexed.setAttribute('position', new THREE.Float32BufferAttribute(m.mesh_vert.slice(v0 * 3, (v0 + nv) * 3), 3));
+      indexed.setIndex(Array.from(m.mesh_face.slice(f0 * 3, (f0 + nf) * 3)));
+      const geometry = toCreasedNormals(indexed, 35 * toRad);
       const name = m.geom(i).name;
       const color = name.endsWith('_print') ? '#eee9d2' : name.endsWith('_servo') ? '#2b3031' : '#9b9e99';
       const material = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: name.endsWith('_horn') ? .3 : .03 });
@@ -87,6 +89,15 @@ export class Simulator {
     this.reset(); this.resetCamera();
   }
   setPose(values) { this.targets = values.slice(); }
+  remainingMoveSeconds() {
+    return Math.max(...this.targets.map((target, i) => Math.abs(target - this.driven[i]))) / this.speed;
+  }
+  poseReached() {
+    return this.targets.every((target, i) =>
+      this.driven[i] === target &&
+      Math.abs(this.data.qpos[this.qadr[i]] / toRad * SIGNS[i] - target) <= 3
+    );
+  }
   setSpeed(degreesPerSecond) { this.speed = degreesPerSecond; }
   setTorqueVisible(value) { this.showTorque = value; }
   reset() {
@@ -130,7 +141,11 @@ export class Simulator {
     this.accumulator += dt;
     const step = this.timestep;
     while (this.accumulator >= step) {
-      this.driven = this.driven.map((v, i) => v + THREE.MathUtils.clamp(this.targets[i] - v, -this.speed * step, this.speed * step));
+      const maxMove = this.speed * step;
+      this.driven = this.driven.map((v, i) => {
+        const delta = this.targets[i] - v;
+        return Math.abs(delta) <= maxMove ? this.targets[i] : v + Math.sign(delta) * maxMove;
+      });
       this.driven.forEach((v, i) => { this.data.ctrl[i] = v * SIGNS[i] * toRad; });
       this.mj.mj_step(this.model, this.data); this.accumulator -= step;
     }

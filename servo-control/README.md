@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Open the local address printed by Vite in Chrome or Chromium. The first command installs the JavaScript dependencies. Starting the app also uses `uv` to generate the browser model and copy the CAD meshes from `firmware/sim/`; it does not upload firmware. Regenerate the model by restarting the app after changing the simulation's geometry, mass, or actuator settings.
+Open the local address printed by Vite in Chrome or Chromium. The first command installs the JavaScript dependencies. Starting the app stages the v7 MuJoCo scenes and CAD meshes from `model-v7/`. To pick up edits to those assets while Vite is running, run `npm run model` and refresh the page.
 
 The page uses Web Bluetooth with the existing Bhai-ped firmware. Connect, then use **Read robot targets** if you want the draft to start from the robot's commanded target angles. Connecting does not move the servos. Live control starts off: pose edits still run in MuJoCo, but are not sent to the robot. **Apply current pose** explicitly sends the draft to all eight servos and enables them. With live control on, edits are sent to servos that are already enabled. **Servos off** releases all channels and turns live control off; individual servo power controls are under Advanced. The robot may still complete a command already being transmitted when live control is switched off.
 

@@ -5,12 +5,14 @@ const joints = ['Hip roll', 'Hip pitch', 'Knee', 'Ankle roll'];
 const channels = [0, 1, 2, 3, 8, 9, 10, 11];
 const jointLabels = ['L hip roll', 'L hip pitch', 'L knee', 'L ankle roll', 'R hip roll', 'R hip pitch', 'R knee', 'R ankle roll'];
 const poseKey = 'bhaiped-poses';
+const animationKey = 'bhaiped-animations';
 const SERVICE = '4f994a00-0900-4e16-91e2-1dd106e5f87d', COMMAND = '4f994a01-0900-4e16-91e2-1dd106e5f87d', STATE = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
 let draft = Array(8).fill(0), leg = 'left', selected = 0;
 const jointLimits = channels.map(ch => ch === 9 ? [-45, 90] : [-90, 90]);
 let limits = jointLimits;
 let powered = Array(8).fill(false), robotTargets = null;
-let device = null, writer = null, stateReader = null, live = false, sending = false;
+let device = null, writer = null, stateReader = null, live = false;
+let flushing = null, robotIo = Promise.resolve(), robotPlayback = null;
 let pending = new Map();
 const encoder = new TextEncoder();
 let noticeTimer;
@@ -20,7 +22,7 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const round = value => Math.round(value * 10) / 10;
 
 const sim = new Simulator($('#viewport'), renderTorque);
-sim.init().then(() => { $('#sim-status').innerHTML = '<i></i> Simulation ready'; $('#sim-status').classList.add('ready'); sim.setPose(draft); }).catch(error => {
+sim.init().then(() => { $('#sim-status').innerHTML = '<i></i> Simulation ready'; $('#sim-status').classList.add('ready'); sim.setPose(draft); renderAnimation(); }).catch(error => {
   $('#sim-status').textContent = 'Simulation unavailable'; $('#view-error').hidden = false;
   $('#view-error').textContent = `Could not load the model: ${error.message}. Start the app with npm run dev from servo-control/.`;
   console.error(error);
@@ -28,6 +30,7 @@ sim.init().then(() => { $('#sim-status').innerHTML = '<i></i> Simulation ready';
 
 function selectedIndices() { return leg === 'both' ? [selected, selected + 4] : [selected + (leg === 'right' ? 4 : 0)]; }
 function updateDraft(index, value, send = true) {
+  stopAnimation();
   draft[index] = round(clamp(value, ...limits[index]));
   sim.setPose(draft); renderEditor();
   if (send && live && powered[index]) enqueue(`j${channels[index]}`, `J ${channels[index]} ${draft[index]}`);
@@ -74,14 +77,26 @@ $('#joint-inputs').replaceChildren(...joints.map((name, j) => {
 $('#reset-pose').addEventListener('click', () => { channels.forEach((_, i) => updateDraft(i, 0)); notice('Draft set to straight'); });
 
 function enqueue(key, line) { if (!writer) return; pending.delete(key); pending.set(key, line); flush(); }
-async function flush() {
-  if (sending) return; sending = true;
+function withRobotIo(operation) {
+  const result = robotIo.then(operation);
+  robotIo = result.catch(() => {});
+  return result;
+}
+function flush() {
+  flushing ??= flushPending();
+  return flushing;
+}
+async function flushPending() {
   while (pending.size && writer) {
     const connection = writer, [key, line] = pending.entries().next().value; pending.delete(key);
-    try { await connection.writeValueWithResponse(encoder.encode(line)); }
+    try {
+      await withRobotIo(() => {
+        if (writer === connection) return connection.writeValueWithResponse(encoder.encode(line));
+      });
+    }
     catch (error) { if (writer === connection) disconnect(error); }
   }
-  sending = false;
+  flushing = null;
 }
 function parseState(text) {
   if (!text.startsWith('T ')) throw new Error('Unexpected state from robot');
@@ -89,8 +104,7 @@ function parseState(text) {
   if (fields.length !== 3 || fields.some(part => part.length !== 16 || part.some(v => !Number.isFinite(v)))) throw new Error('Invalid state from robot');
   return fields;
 }
-function recordState(text) {
-  const [targets, on, offsets] = parseState(text);
+function recordState([targets, on, offsets]) {
   robotTargets = channels.map(ch => targets[ch]); powered = channels.map(ch => Boolean(on[ch]));
   limits = channels.map((ch, i) => {
     const [min, max] = jointLimits[i];
@@ -108,11 +122,13 @@ function setConnected(connected) {
   $('#connection-status').classList.toggle('online', connected); $('#connection-status').innerHTML = `<i></i> ${connected ? 'Robot connected' : 'Robot disconnected'}`;
   $('#connect').textContent = connected ? 'Disconnect' : 'Connect robot';
   ['all-off', 'apply', 'read-pose', 'live-control'].forEach(id => $(`#${id}`).disabled = !connected);
+  renderPlaybackControls();
   renderPower();
 }
 function disconnected() { disconnect(); }
 function disconnect(error) {
   const previous = device; device = writer = stateReader = null; pending.clear(); setLive(false); powered.fill(false); robotTargets = null;
+  finishRobotAnimation();
   if (previous) { previous.removeEventListener('gattserverdisconnected', disconnected); if (previous.gatt.connected) previous.gatt.disconnect(); }
   setConnected(false); if (error) notice(`Robot disconnected: ${error.message}`);
 }
@@ -127,7 +143,7 @@ $('#connect').addEventListener('click', async () => {
     const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
     const value = await state.readValue();
     if (device !== selectedDevice) return;
-    recordState(new TextDecoder().decode(value)); writer = command; stateReader = state; setConnected(true); setLive(false);
+    recordState(parseState(new TextDecoder().decode(value))); writer = command; stateReader = state; setConnected(true); setLive(false);
     notice('Connected. Draft is unchanged; live control is off.');
   } catch (error) { if (error.name !== 'NotFoundError') { disconnect(error); } }
   finally { $('#connect').disabled = false; }
@@ -141,14 +157,19 @@ $('#apply').addEventListener('click', () => {
 });
 $('#read-pose').addEventListener('click', async () => {
   if (!stateReader) return;
-  try { recordState(new TextDecoder().decode(await stateReader.readValue())); draft = robotTargets.slice(); sim.setPose(draft); renderEditor(); notice('Loaded robot target angles into draft'); }
+  const reader = stateReader;
+  try {
+    const state = await withRobotIo(() => reader.readValue());
+    if (reader !== stateReader || robotPlayback) return;
+    recordState(parseState(new TextDecoder().decode(state))); stopAnimation(); draft = robotTargets.slice(); sim.setPose(draft); renderEditor(); notice('Loaded robot target angles into draft');
+  }
   catch (error) { notice(`Could not read robot: ${error.message}`); }
 });
-$('#all-off').addEventListener('click', () => { if (!writer) return; setLive(false); pending.clear(); enqueue('off', 'O'); powered.fill(false); renderPower(); notice('All servos off'); });
-$('#speed').addEventListener('change', event => { const input = event.target; const speed = clamp(Number(input.value) || 60, 1, 1000); input.value = speed; sim.setSpeed(speed); if (writer) enqueue('speed', `V ${speed}`); });
+$('#all-off').addEventListener('click', () => { if (!writer) return; finishRobotAnimation(); setLive(false); pending.clear(); enqueue('off', 'O'); powered.fill(false); renderPower(); notice('All servos off'); });
+$('#speed').addEventListener('change', event => { const input = event.target; const speed = clamp(Number(input.value) || Number(input.defaultValue), 1, 1000); input.value = speed; sim.setSpeed(speed); if (writer) enqueue('speed', `V ${speed}`); });
 function renderPower() {
   $('#power-list').replaceChildren(...channels.map((ch, i) => {
-    const button = document.createElement('button'); button.disabled = !writer; button.classList.toggle('on', powered[i]);
+    const button = document.createElement('button'); button.disabled = !writer || Boolean(robotPlayback); button.classList.toggle('on', powered[i]);
     button.textContent = `${jointLabels[i]} · ${powered[i] ? 'ON — release' : 'OFF — enable'}`;
     button.addEventListener('click', () => {
       if (!writer) return;
@@ -160,7 +181,255 @@ function renderPower() {
 }
 
 let poses = [];
-try { const value = JSON.parse(localStorage.getItem(poseKey)); if (Array.isArray(value)) poses = value.filter(p => typeof p.name === 'string' && Array.isArray(p.deg) && p.deg.length === 8 && p.deg.every(Number.isFinite)); } catch { /* ignore a malformed old store */ }
+const animation = [];
+let savedAnimations = [];
+let animationTimer = null;
+
+function validPose(pose) {
+  return typeof pose?.name === 'string' && Array.isArray(pose.deg) &&
+    pose.deg.length === 8 && pose.deg.every(Number.isFinite);
+}
+
+try {
+  const stored = JSON.parse(localStorage.getItem(animationKey));
+  if (Array.isArray(stored)) {
+    savedAnimations = stored.filter(item => typeof item?.name === 'string' &&
+      Array.isArray(item.steps) && item.steps.length && item.steps.every(step =>
+        validPose(step) && Number.isFinite(step.hold ?? item.hold)
+      )).map(item => ({
+        name: item.name,
+        steps: item.steps.map(step => ({ ...step, hold: step.hold ?? item.hold }))
+      }));
+  }
+} catch { /* ignore a malformed store */ }
+
+function persistAnimations() {
+  try {
+    localStorage.setItem(animationKey, JSON.stringify(savedAnimations));
+    return true;
+  } catch {
+    notice('Could not save animations in browser storage');
+    return false;
+  }
+}
+
+function renderSavedAnimations() {
+  $('#saved-animations').replaceChildren(...savedAnimations.map((item, index) => {
+    const row = document.createElement('div');
+    row.className = 'saved-pose';
+    const load = document.createElement('button');
+    load.className = 'load';
+    load.textContent = item.name;
+    const details = document.createElement('small');
+    details.textContent = `${item.steps.length} poses`;
+    load.append(details);
+    load.addEventListener('click', () => {
+      if (robotPlayback) return;
+      stopAnimation();
+      animation.splice(0, animation.length, ...item.steps.map(step => ({ ...step })));
+      $('#animation-name').value = item.name;
+      renderAnimation();
+    });
+    const remove = document.createElement('button');
+    remove.className = 'mini';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `Delete animation ${item.name}`);
+    remove.addEventListener('click', () => {
+      savedAnimations.splice(index, 1);
+      persistAnimations();
+      renderSavedAnimations();
+    });
+    row.append(load, remove);
+    return row;
+  }));
+}
+
+$('#save-animation').addEventListener('click', () => {
+  if (!animation.length || !validHolds()) return;
+  const input = $('#animation-name');
+  const name = input.value.trim() || `Animation ${savedAnimations.length + 1}`;
+  savedAnimations.push({ name, steps: animation.map(step => ({ ...step })) });
+  input.value = '';
+  if (persistAnimations()) notice(`Saved ${name}`);
+  renderSavedAnimations();
+});
+
+function validHolds() {
+  return Array.from(document.querySelectorAll('#animation-list input')).every(input => input.reportValidity());
+}
+
+function renderPlaybackControls() {
+  const running = Boolean(robotPlayback);
+  const play = $('#play-robot-animation');
+  play.disabled = !writer || !animation.length || animationTimer !== null;
+  play.textContent = running ? 'Stop robot playback' : 'Play on robot';
+  for (const id of ['apply', 'read-pose', 'live-control']) $(`#${id}`).disabled = !writer || running;
+  $('#speed').disabled = running;
+}
+
+function renderAnimation() {
+  const playing = animationTimer !== null || Boolean(robotPlayback);
+  const play = $('#play-animation');
+  play.disabled = !sim.model || !animation.length || Boolean(robotPlayback);
+  play.textContent = animationTimer !== null ? 'Stop preview' : 'Play in simulation';
+  renderPlaybackControls();
+  $('#save-animation').disabled = playing || !animation.length;
+  document.querySelectorAll('#pose-list .add-to-animation').forEach(button => { button.disabled = playing; });
+  $('#animation-list').replaceChildren(...animation.map((pose, index) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = pose.name;
+    const label = document.createElement('label');
+    label.className = 'speed-row';
+    label.textContent = 'Hold (s)';
+    const hold = document.createElement('input');
+    hold.type = 'number';
+    hold.min = '-3600';
+    hold.max = '3600';
+    hold.step = '0.1';
+    hold.required = true;
+    hold.disabled = playing;
+    hold.value = Number.isFinite(pose.hold) ? pose.hold : '';
+    hold.setAttribute('aria-label', `Hold seconds for step ${index + 1}, ${pose.name}`);
+    hold.addEventListener('input', () => { pose.hold = hold.valueAsNumber; });
+    label.append(hold);
+    const remove = document.createElement('button');
+    remove.className = 'text-button';
+    remove.textContent = 'Remove';
+    remove.disabled = playing;
+    remove.setAttribute('aria-label', `Remove step ${index + 1}, ${pose.name}`);
+    remove.addEventListener('click', () => {
+      animation.splice(index, 1);
+      renderAnimation();
+    });
+    row.append(name, label, remove);
+    return row;
+  }));
+}
+
+function finishRobotAnimation(message) {
+  if (!robotPlayback) return;
+  const playback = robotPlayback;
+  robotPlayback = null;
+  playback.wake?.();
+  $('#animation-status').hidden = true;
+  renderAnimation();
+  renderPower();
+  if (message) notice(message);
+}
+
+$('#play-robot-animation').addEventListener('click', async () => {
+  if (robotPlayback) {
+    finishRobotAnimation('Robot playback stopped. The last commanded move may finish.');
+    return;
+  }
+  if (!writer || animationTimer !== null || !animation.length || !validHolds()) return;
+  const connection = writer, reader = stateReader;
+  const playback = {};
+  const active = () => robotPlayback === playback;
+  const write = line => withRobotIo(() => {
+    if (active()) return connection.writeValueWithResponse(encoder.encode(line));
+  });
+  const status = $('#animation-status');
+  robotPlayback = playback;
+  setLive(false);
+  renderAnimation();
+  renderPower();
+  status.textContent = 'Reading robot targets';
+  status.hidden = false;
+
+  try {
+    await flushing;
+    const value = await withRobotIo(() => active() && reader.readValue());
+    if (!active()) return;
+    recordState(parseState(new TextDecoder().decode(value)));
+    const invalid = animation.find(pose => pose.deg.some((angle, i) => angle < limits[i][0] || angle > limits[i][1]));
+    if (invalid) {
+      finishRobotAnimation(`Pose ${invalid.name} has an angle outside the connected robot limits.`);
+      return;
+    }
+
+    const speedInput = $('#speed');
+    const speed = clamp(Number(speedInput.value) || Number(speedInput.defaultValue), 1, 1000);
+    const degreesPerMs = speed / 1000;
+    const moves = robotTargets.map(target => ({ from: target, target, start: performance.now() }));
+    await write(`V ${speed}`);
+    for (const [index, pose] of animation.entries()) {
+      status.textContent = `Sending ${pose.name} to robot (${index + 1}/${animation.length})`;
+      for (const [i, channel] of channels.entries()) {
+        const move = moves[i];
+        const travelled = Math.max(0, performance.now() - move.start) * degreesPerMs;
+        const from = move.from + clamp(move.target - move.from, -travelled, travelled);
+        const target = pose.deg[i];
+        await write(`J ${channel} ${target}`);
+        if (!active()) return;
+        moves[i] = { from: powered[i] ? from : target, target, start: performance.now() };
+        powered[i] = true;
+      }
+      const arrival = Math.max(...moves.map(move => move.start + Math.abs(move.target - move.from) / degreesPerMs));
+      const hold = index === animation.length - 1 ? Math.max(0, pose.hold) : pose.hold;
+      const delay = Math.max(0, arrival - performance.now() + hold * 1000);
+      status.textContent = `Playing ${pose.name} on robot (${index + 1}/${animation.length})`;
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, delay);
+        playback.wake = () => { clearTimeout(timer); resolve(); };
+      });
+      if (!active()) return;
+    }
+    finishRobotAnimation('Robot animation complete');
+  } catch (error) {
+    if (active()) finishRobotAnimation(`Robot playback ended: ${error.message}`);
+  }
+});
+
+function stopAnimation() {
+  if (animationTimer === null) return;
+  clearTimeout(animationTimer);
+  animationTimer = null;
+  $('#animation-status').hidden = true;
+  sim.setPose(draft);
+  renderAnimation();
+}
+
+$('#play-animation').addEventListener('click', () => {
+  if (robotPlayback) return;
+  if (animationTimer !== null) {
+    stopAnimation();
+    return;
+  }
+  if (!validHolds()) return;
+  const status = $('#animation-status');
+  status.hidden = false;
+  let index = 0;
+  function waitForPose() {
+    const { name, hold } = animation[index - 1];
+    if (hold < 0 && index < animation.length && sim.remainingMoveSeconds() <= -hold) {
+      animationTimer = setTimeout(playStep, 0);
+      return;
+    }
+    if (!sim.poseReached()) {
+      animationTimer = setTimeout(waitForPose, 30);
+      return;
+    }
+    status.textContent = `Holding ${name}`;
+    animationTimer = setTimeout(playStep, Math.max(0, hold) * 1000);
+  }
+  function playStep() {
+    const pose = animation[index];
+    if (!pose) {
+      stopAnimation();
+      return;
+    }
+    sim.setPose(pose.deg);
+    index += 1;
+    status.textContent = `Moving to ${pose.name} (${index}/${animation.length})`;
+    waitForPose();
+  }
+  playStep();
+  renderAnimation();
+});
+
+try { const value = JSON.parse(localStorage.getItem(poseKey)); if (Array.isArray(value)) poses = value.filter(validPose); } catch { /* ignore a malformed old store */ }
 function persist() { try { localStorage.setItem(poseKey, JSON.stringify(poses)); } catch { notice('Could not save in browser storage'); } }
 function poseCode(p) { return `{${p.deg.map(v => round(v)).join(', ')}}, // ${p.name.replace(/[\r\n]/g, ' ')}`; }
 async function copy(text) { try { await navigator.clipboard.writeText(text); notice('Copied pose for setPose'); } catch { notice('Clipboard unavailable'); } }
@@ -174,13 +443,19 @@ function renderPoses() {
     load.addEventListener('click', () => { p.deg.forEach((v, j) => updateDraft(j, v)); notice(`Loaded ${p.name}`); });
     const cp = document.createElement('button'); cp.className = 'mini'; cp.textContent = 'Copy'; cp.addEventListener('click', () => copy(poseCode(p)));
     const del = document.createElement('button'); del.className = 'mini'; del.textContent = '×'; del.setAttribute('aria-label', `Delete ${p.name}`); del.addEventListener('click', () => { poses.splice(i, 1); persist(); renderPoses(); });
-    row.append(load, cp, del); return row;
+    const add = document.createElement('button');
+    add.className = 'mini add-to-animation';
+    add.textContent = 'Add';
+    add.disabled = animationTimer !== null || Boolean(robotPlayback);
+    add.setAttribute('aria-label', `Add ${p.name} to animation`);
+    add.addEventListener('click', () => { animation.push({ ...p, hold: 1 }); renderAnimation(); });
+    row.append(load, add, cp, del); return row;
   }));
 }
 $('#save-pose').addEventListener('click', () => { const name = $('#pose-name').value.trim() || `Pose ${poses.length + 1}`; poses.push({ name, deg: draft.slice() }); $('#pose-name').value = ''; persist(); renderPoses(); notice(`Saved ${name}`); });
 $('#copy-current').addEventListener('click', () => copy(`{${draft.map(v => round(v)).join(', ')}}`));
 $('#copy-all').addEventListener('click', () => copy('// L hip roll, hip, knee, ankle; R hip roll, hip, knee, ankle\n' + poses.map(poseCode).join('\n')));
-$('#reset-sim').addEventListener('click', () => { if (!sim.model) return; sim.reset(); notice('Simulation reset; draft unchanged'); });
+$('#reset-sim').addEventListener('click', () => { if (!sim.model) return; stopAnimation(); sim.reset(); notice('Simulation reset; draft unchanged'); });
 $('#reset-camera').addEventListener('click', () => sim.resetCamera());
 $('#supported').addEventListener('change', event => { if (!sim.model) { event.target.checked = false; return; } try { sim.loadScene(event.target.checked); $('#mode-label').textContent = event.target.checked ? 'ON STAND' : 'ON FLOOR'; } catch (error) { notice(`Could not switch model: ${error.message}`); } });
 $('#torque-toggle').addEventListener('change', event => { sim.setTorqueVisible(event.target.checked); $('#torque-panel').hidden = !event.target.checked; });
@@ -189,4 +464,4 @@ function renderTorque(values) {
   if (performance.now() - lastTorqueRender < 200) return; lastTorqueRender = performance.now();
   $('#torque-grid').replaceChildren(...values.map((item, i) => { const el = document.createElement('div'); el.className = 'torque-item'; el.append(document.createTextNode(jointLabels[i])); const strong = document.createElement('strong'); strong.textContent = `${item.applied.toFixed(2)} / ${item.limit.toFixed(2)} N·m · ${(item.ratio * 100).toFixed(0)}%`; el.append(strong); return el; }));
 }
-renderEditor(); renderPoses(); setConnected(false);
+renderEditor(); renderPoses(); renderAnimation(); renderSavedAnimations(); setConnected(false);

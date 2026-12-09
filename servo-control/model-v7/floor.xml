@@ -1,0 +1,137 @@
+<!-- CAD source: cad/bp v7/Robot Assembly.STEP. Hip links: hip_ankle_link_pitch_clearance.step. Mass and inertia are estimates. -->
+<mujoco model="bhaiped-v7">
+  <compiler meshdir="" />
+  <option timestep="0.0005" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="5" />
+  <statistic center="0 0 0.08" extent="0.35" />
+  <visual>
+    <global offwidth="1280" offheight="720" />
+    <headlight ambient="0.3 0.3 0.3" diffuse="0.4 0.4 0.4" />
+    <quality shadowsize="8192" />
+  </visual>
+  <default>
+    <geom contype="0" conaffinity="0" />
+    <default class="visual">
+      <geom type="mesh" group="0" />
+    </default>
+    <default class="solid">
+      <geom type="mesh" group="0" contype="2" friction="0.4 0.01 0.001" />
+    </default>
+    <default class="sole">
+      <geom contype="1" conaffinity="1" group="3" friction="0.4 0.01 0.001" rgba="0.2 0.2 0.2 0.3" />
+    </default>
+    <default class="MG996R">
+      <joint damping="0.15" armature="0.001" range="-150 150" />
+      <position kp="15.0" forcerange="-0.9 0.9" ctrlrange="-3 3" />
+    </default>
+  </default>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".85 .85 .85" rgb2=".75 .75 .75" width="300" height="300" />
+    <material name="grid" texture="grid" texrepeat="20 20" />
+    <material name="print" rgba="0.93 0.91 0.8 1" specular="0.3" shininess="0.4" />
+    <material name="servo" rgba="0.13 0.13 0.15 1" specular="0.3" shininess="0.4" />
+    <material name="horn" rgba="0.55 0.56 0.6 1" specular="0.3" shininess="0.4" />
+    <mesh name="LEFT_foot_horn" file="LEFT_foot_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_foot_print" file="LEFT_foot_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_roll_horn" file="LEFT_roll_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_roll_print" file="LEFT_roll_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_roll_servo" file="LEFT_roll_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_shank_horn" file="LEFT_shank_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_shank_print" file="LEFT_shank_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_shank_servo" file="LEFT_shank_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_thigh_horn" file="LEFT_thigh_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_thigh_print" file="LEFT_thigh_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="LEFT_thigh_servo" file="LEFT_thigh_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_foot_horn" file="RIGHT_foot_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_foot_print" file="RIGHT_foot_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_roll_horn" file="RIGHT_roll_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_roll_print" file="RIGHT_roll_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_roll_servo" file="RIGHT_roll_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_shank_horn" file="RIGHT_shank_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_shank_print" file="RIGHT_shank_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_shank_servo" file="RIGHT_shank_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_thigh_horn" file="RIGHT_thigh_horn.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_thigh_print" file="RIGHT_thigh_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="RIGHT_thigh_servo" file="RIGHT_thigh_servo.stl" scale="0.001 0.001 0.001" />
+    <mesh name="pelvis_print" file="pelvis_print.stl" scale="0.001 0.001 0.001" />
+    <mesh name="pelvis_servo" file="pelvis_servo.stl" scale="0.001 0.001 0.001" />
+  </asset>
+  <worldbody>
+    <light pos="0.3 -0.3 0.8" dir="-0.3 0.3 -0.8" diffuse="0.6 0.6 0.6" />
+    <geom name="floor" type="plane" size="1 1 0.01" material="grid" rgba="1 1 1 1" contype="1" conaffinity="3" friction="0.4 0.01 0.001" />
+    <body name="pelvis" pos="0 0 0.19246628">
+      <freejoint />
+      <inertial mass="0.15334266" pos="0.02824144 0 0.0048931202" fullinertia="0.00010773368 3.8887696e-05 0.00011663693 0 1.7780478e-05 0" />
+      <geom name="pelvis_print" class="solid" mesh="pelvis_print" material="print" />
+      <geom name="pelvis_servo" class="solid" mesh="pelvis_servo" material="servo" />
+      <site name="imu" group="4" />
+      <body name="LEFT_roll" pos="0.025 0.03635 0">
+        <inertial mass="0.079032411" pos="-0.046092221 0.0042188364 -8.7982891e-05" fullinertia="2.3880037e-06 2.3556735e-06 3.9297998e-06 8.8252931e-07 -1.8409429e-08 3.2840423e-08" />
+        <joint name="LEFT_HIP_ROLL" axis="-1 0 0" class="MG996R" />
+        <geom name="LEFT_roll_horn" class="solid" mesh="RIGHT_roll_horn" material="horn" />
+        <geom name="LEFT_roll_print" class="solid" mesh="RIGHT_roll_print" material="print" />
+        <geom name="LEFT_roll_servo" class="solid" mesh="RIGHT_roll_servo" material="servo" />
+        <body name="LEFT_thigh" pos="-0.05775 0.015746576 -0.00032839416">
+          <inertial mass="0.08918042" pos="-0.00076841915 0.0073622266 -0.060747384" fullinertia="2.1154651e-05 1.7325219e-05 4.7486185e-06 7.321587e-08 -2.0653318e-07 5.8531999e-06" />
+          <joint name="LEFT_HIP" axis="0 0.99978261 -0.020850423" class="MG996R" />
+          <geom name="LEFT_thigh_horn" class="solid" mesh="LEFT_thigh_horn" material="horn" />
+          <geom name="LEFT_thigh_print" class="solid" mesh="LEFT_thigh_print" material="print" />
+          <geom name="LEFT_thigh_servo" class="solid" mesh="LEFT_thigh_servo" material="servo" />
+          <body name="LEFT_shank" pos="-0.00099752946 0.018955774 -0.079055813">
+            <inertial mass="0.084155204" pos="0.0022006189 -0.034012226 -0.064294537" fullinertia="2.2780615e-05 1.6894594e-05 9.5009808e-06 4.6279506e-07 -4.4872448e-07 -9.824072e-06" />
+            <joint name="LEFT_KNEE" axis="0 0.99978261 -0.020850423" class="MG996R" />
+            <geom name="LEFT_shank_horn" class="solid" mesh="LEFT_shank_horn" material="horn" />
+            <geom name="LEFT_shank_print" class="solid" mesh="LEFT_shank_print" material="print" />
+            <geom name="LEFT_shank_servo" class="solid" mesh="LEFT_shank_servo" material="servo" />
+            <body name="LEFT_foot" pos="-0.0090211145 -0.036669851 -0.0797048">
+              <inertial mass="0.028926657" pos="0.013829907 0.00024305905 -0.020844417" fullinertia="7.0955774e-07 1.579973e-06 1.1597899e-06 -6.85744e-09 6.0481695e-07 4.7646665e-09" />
+              <joint name="LEFT_ANKLE" axis="-0.99991957 0.00026444992 0.012680435" class="MG996R" />
+              <geom name="LEFT_foot_horn" class="solid" mesh="LEFT_foot_horn" material="horn" />
+              <geom name="LEFT_foot_print" class="visual" mesh="LEFT_foot_print" material="print" />
+              <geom name="LEFT_sole" class="sole" type="box" pos="0.017037135 -0.00044651007 -0.028714921" size=".055 .03 .0015" xyaxes="0.99991957 -0.00026444992 -0.012680435 6.777953e-05 0.99987975 -0.015507673" />
+              <site name="LEFT_sole" pos="0.01701811 -0.00046976842 -0.03021462" group="4" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="RIGHT_roll" pos="0.025 -0.03635 0">
+        <inertial mass="0.079032411" pos="-0.046092221 -0.0042176282 0.00013391955" fullinertia="2.3880037e-06 2.3565754e-06 3.9288979e-06 -8.822765e-07 2.801882e-08 4.9973387e-08" />
+        <joint name="RIGHT_HIP_ROLL" axis="1 0 0" class="MG996R" />
+        <geom name="RIGHT_roll_horn" class="solid" mesh="LEFT_roll_horn" material="horn" />
+        <geom name="RIGHT_roll_print" class="solid" mesh="LEFT_roll_print" material="print" />
+        <geom name="RIGHT_roll_servo" class="solid" mesh="LEFT_roll_servo" material="servo" />
+        <body name="RIGHT_thigh" pos="-0.05775 -0.015742066 0.00049985024">
+          <inertial mass="0.08918042" pos="1.0437057e-09 -0.010545664 -0.060281229" fullinertia="2.115725e-05 1.667588e-05 5.3953579e-06 0 0 -6.4816536e-06" />
+          <joint name="RIGHT_HIP" axis="0 0.99949627 -0.031736523" class="MG996R" />
+          <geom name="RIGHT_thigh_horn" class="solid" mesh="RIGHT_thigh_horn" material="horn" />
+          <geom name="RIGHT_thigh_print" class="solid" mesh="RIGHT_thigh_print" material="print" />
+          <geom name="RIGHT_thigh_servo" class="solid" mesh="RIGHT_thigh_servo" material="servo" />
+          <body name="RIGHT_shank" pos="0 -0.023085692 -0.077956327">
+            <inertial mass="0.084155204" pos="0.0030247191 0.030586312 -0.065960521" fullinertia="2.2789547e-05 1.7905189e-05 8.481452e-06 -6.0267353e-07 -2.4626527e-07 9.374606e-06" />
+            <joint name="RIGHT_KNEE" axis="0 0.99949627 -0.031736523" class="MG996R" />
+            <geom name="RIGHT_shank_horn" class="solid" mesh="RIGHT_shank_horn" material="horn" />
+            <geom name="RIGHT_shank_print" class="solid" mesh="RIGHT_shank_print" material="print" />
+            <geom name="RIGHT_shank_servo" class="solid" mesh="RIGHT_shank_servo" material="servo" />
+            <body name="RIGHT_foot" pos="-0.008 0.032425675 -0.081630198">
+              <inertial mass="0.028926657" pos="0.014093047 -0.0013462899 -0.020624952" fullinertia="6.9429641e-07 1.5783086e-06 1.1767156e-06 3.9013663e-08 5.9768325e-07 -2.6326077e-08" />
+              <joint name="RIGHT_ANKLE" axis="1 0 0" class="MG996R" />
+              <geom name="RIGHT_foot_horn" class="solid" mesh="RIGHT_foot_horn" material="horn" />
+              <geom name="RIGHT_foot_print" class="visual" mesh="RIGHT_foot_print" material="print" />
+              <geom name="RIGHT_sole" class="sole" type="box" pos="0.0174 -0.0010752171 -0.02847971" size=".055 .03 .0015" xyaxes="1 0 0 0 0.99928809 -0.037726917" />
+              <site name="RIGHT_sole" pos="0.0174 -0.0011318075 -0.029978643" group="4" />
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="LEFT_HIP_ROLL" joint="LEFT_HIP_ROLL" class="MG996R" />
+    <position name="LEFT_HIP" joint="LEFT_HIP" class="MG996R" />
+    <position name="LEFT_KNEE" joint="LEFT_KNEE" class="MG996R" />
+    <position name="LEFT_ANKLE" joint="LEFT_ANKLE" class="MG996R" />
+    <position name="RIGHT_HIP_ROLL" joint="RIGHT_HIP_ROLL" class="MG996R" />
+    <position name="RIGHT_HIP" joint="RIGHT_HIP" class="MG996R" />
+    <position name="RIGHT_KNEE" joint="RIGHT_KNEE" class="MG996R" />
+    <position name="RIGHT_ANKLE" joint="RIGHT_ANKLE" class="MG996R" />
+  </actuator>
+</mujoco>

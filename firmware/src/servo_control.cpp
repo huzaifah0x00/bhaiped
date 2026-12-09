@@ -19,12 +19,11 @@ const uint32_t TICK_MS = 20; // one servo frame at 50 Hz
 
 Adafruit_PWMServoDriver *pca;
 const float *zero; // zero offsets
-JointClamp clampJoint;
 
 float target[NUM_CH];  // commanded joint angle
 float current[NUM_CH]; // joint angle being output now, ramps toward target
 bool enabled[NUM_CH];
-float speedDps = 60;
+float speedDps = 10;
 
 #ifdef ARDUINO_ARCH_ESP32
 const char BLE_NAME[] = "Bhai-ped";
@@ -56,10 +55,8 @@ void startOta()
 #endif
 #endif
 
-float clampTarget(uint8_t ch, float deg)
+float clampToServoRange(uint8_t ch, float deg)
 {
-  if (clampJoint)
-    deg = clampJoint(ch, deg);
   return constrain(deg, -90 - zero[ch], 90 - zero[ch]);
 }
 
@@ -71,7 +68,7 @@ void output(uint8_t ch)
 
 void moveTo(uint8_t ch, float deg)
 {
-  target[ch] = clampTarget(ch, deg);
+  target[ch] = clampToServoRange(ch, deg);
   if (!enabled[ch])
   {
     // The servo was limp, so its real position is unknown: go straight there.
@@ -217,11 +214,10 @@ void tick()
 } // namespace
 
 void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
-                  const float servoAngle[16], JointClamp clamp)
+                  const float servoAngle[16])
 {
   pca = &driver;
   zero = zeroOffsets;
-  clampJoint = clamp;
   pinMode(LED_PIN, OUTPUT);
 
   // Take the servos over as they are, without moving anything.
@@ -231,7 +227,7 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
     enabled[ch] = !(pca->getPWM(ch, true) & 0x1000);
     // A channel that is off starts at straight, as in the stand-alone firmware: that is where the page's ON sends it.
     float joint = enabled[ch] ? servoAngle[ch] - 90 : 0;
-    target[ch] = current[ch] = clampTarget(ch, joint);
+    target[ch] = current[ch] = clampToServoRange(ch, joint);
   }
   updateLed();
 
