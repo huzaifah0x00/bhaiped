@@ -1,131 +1,144 @@
-"""Export the CAD assembly as visual meshes for the MuJoCo model (physics.py): one STL per body and material.
+"""Export the v7 assembly and clearance-revised hip links into the shared MuJoCo model.
 
-Run:  freecadcmd sim/cad_to_meshes.py          (from firmware/)
-In:   ../cad/"bp v6 - ankle - roll - mg996r v3.step"  (Fusion export, zero pose: legs straight, all joints 0)
-Out:  sim/meshes/<body>_<material>.stl, e.g. LEFT_thigh_print.stl. Bodies are physics.py's: pelvis, {LEFT,RIGHT}_roll,
-      _thigh, _shank, _foot. Materials: print (printed parts), servo (servo bodies), horn (servo horns / arms).
-
-Coordinates: view frame (mass.to_view: x forward = long end of the feet, y left, z up, origin between the hip pitch
-axes), in mm, relative to the body's origin, which sits on its joint axis: hip (0, +-HIP_Y, 0), knee 59.625 mm and
-ankle roll 134.125 mm below the hip. So physics.py loads them with scale 0.001 and no offset.
-
-Every solid in the STEP must be listed in BODY (or SKIP): an unknown part stops the script. The split was checked by
-which parts touch (FreeCAD distToShape): every contact between parts of different bodies is at a joint (servo body /
-its horn, the rear support / hip casing pivot, the shank side / foot pivot).
+Run from the firmware directory with FreeCAD: freecadcmd sim/cad_to_meshes.py
 """
-import os
-import sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import FreeCAD as App
 import Import
 import Mesh
 import MeshPart
+import Part
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from fk import CAD_STEP, DH, HIP_Y  # noqa: E402
-from mass import HIP_Y as CAD_HIP_Y, HIP_Z as CAD_HIP_Z  # noqa: E402
+here = Path(__file__).resolve().parent
+cad = here.parents[1] / "cad" / "bp v7"
+out = here / "meshes"
+out.mkdir(exist_ok=True)
+doc = App.newDocument()
+Import.insert(str(cad / 'Robot Assembly.STEP'), doc.Name)
+parts = {}
+for obj in doc.Objects:
+    if obj.TypeId == 'Part::Feature':
+        shape = obj.Shape.copy()
+        shape.Placement = obj.getGlobalPlacement().multiply(obj.Placement.inverse()).multiply(shape.Placement)
+        parts[int(obj.Name.removeprefix('Part__Feature') or 0)] = shape
 
-STEP = os.path.join(HERE, "..", "..", "cad", CAD_STEP)
-OUT = os.path.join(HERE, "meshes")
-THIGH, SHANK = abs(DH[2][0]), abs(DH[3][0])
-# Tessellation: ~0.15 mm chord error, 0.5 rad angle; then parts above a triangle budget (servos and horns: splines,
-# lettering, screw threads) are decimated down to it. MuJoCo renders a few thousand triangles per body easily.
-LINEAR, ANGULAR = 0.15, 0.5
-BUDGET = {"servo": 2500, "horn": 600, "print": 4000}  # triangles per part
-SMALL_BUDGET = 200  # parts under 1 cm3 that are not horns: the MG996R spline, ear inserts, cable
+# The clearance revision uses the same local coordinates as the original thigh link.
+replacement = Part.read(str(cad / "hip_ankle_link_pitch_clearance.step"))
+if not replacement.isValid() or len(replacement.Solids) != 1:
+    raise ValueError("Expected one valid solid in the revised hip link")
+for number in (55, 57):
+    obj = doc.getObject(f"Part__Feature{number:03d}")
+    updated = replacement.copy()
+    updated.Placement = obj.getGlobalPlacement().multiply(updated.Placement)
+    parts[number] = updated
 
-# Fusion label -> (body, material). Left leg = CAD -x. The right leg uses the "(Mirror)" copies.
-BODY = {
-    # pelvis: base plate, L/R hip-roll servo mounts, L/R rear supports, both hip-roll MG90S
-    "COMPOUND": ("pelvis", "print"), "COMPOUND001": ("pelvis", "print"), "COMPOUND003": ("pelvis", "print"),
-    "COMPOUND002": ("pelvis", "print"), "COMPOUND004": ("pelvis", "print"),
-    "Tower Pro MG90S Micro servo": ("pelvis", "servo"), "Tower Pro MG90S Micro servo(Mirror) (1)": ("pelvis", "servo"),
+
+def vector(p):
+    return App.Vector(-p.z, -p.x, p.y)
+
+def fmt(values, scale=1):
+    return ' '.join(f'{v * scale:.8g}' if abs(v * scale) > 1e-10 else '0' for v in values)
+
+def shaft(number):
+    cylinder = next(f.Surface for f in parts[number].Faces
+                    if isinstance(f.Surface, Part.Cylinder) and abs(f.Surface.Radius - 3) < 1e-5)
+    return cylinder.Center, cylinder.Axis
+
+# The solid ranges contain one MG996R case, shaft, inserts, and cable per motor.
+groups = {
+    'pelvis': {'print': [1, 14, 108], 'servo': [*range(3, 14), *range(96, 107)]},
+    'RIGHT_roll': {'print': [0], 'servo': range(15, 26), 'horn': [2]},
+    'RIGHT_thigh': {'print': [27, 55], 'servo': range(29, 40), 'horn': [26]},
+    'RIGHT_shank': {'print': [40, 54], 'servo': range(41, 52), 'horn': [28]},
+    'RIGHT_foot': {'print': [53], 'horn': [52]},
+    'LEFT_roll': {'print': [109], 'servo': range(85, 96), 'horn': [107]},
+    'LEFT_thigh': {'print': [83, 57], 'servo': range(71, 82), 'horn': [84]},
+    'LEFT_shank': {'print': [70, 56], 'servo': range(59, 70), 'horn': [82]},
+    'LEFT_foot': {'print': [110], 'horn': [58]},
 }
-LEG = {  # left label, right label, link, material
-    "hip roll horn": ("Four directed shoulder", "Four directed shoulder(Mirror)", "roll", "horn"),
-    "hip casing": ("SOLID", "SOLID001", "roll", "print"),
-    "hip pitch MG90S": ("Tower Pro MG90S Micro servo001", "Tower Pro MG90S Micro servo(Mirror)", "roll", "servo"),
-    "hip pitch horn": ("Bidirectional shoulder", "Bidirectional shoulder(Mirror)", "thigh", "horn"),
-    "thigh side": ("COMPOUND006", "COMPOUND012", "thigh", "print"),
-    "thigh yoke": ("COMPOUND007", "COMPOUND013", "thigh", "print"),
-    "knee MG90S": ("Tower Pro MG90S Micro servo002", "Tower Pro MG90S Micro servo(Mirror)001", "thigh", "servo"),
-    "knee horn": ("Bidirectional shoulder001", "Bidirectional shoulder(Mirror)001", "shank", "horn"),
-    "shank side": ("COMPOUND009", "COMPOUND015", "shank", "print"),
-    "shank yoke": ("COMPOUND010", "COMPOUND016", "shank", "print"),
-    "MG996R output arm": ("mg996_arm_2pad", "mg996_arm_2pad(Mirror)", "foot", "horn"),
-    "foot": ("Foot", "Foot(Mirror)", "foot", "print"),
-}
-for left, right, link, mat in LEG.values():
-    BODY[left] = (f"LEFT_{link}", mat)
-    BODY[right] = (f"RIGHT_{link}", mat)
-# Ankle-roll MG996R, housed in the shank side: body, spline, ear inserts, cable. (The 6 mm spline really turns with
-# the foot; it stays with the servo here.) Left: mg996R_v2, mg996R_v001..010; right: mg996R_v2(Mirror), ...(Mirror)001..010.
-for n in ["", *(f"{i:03d}" for i in range(1, 11))]:
-    BODY[f"mg996R_v{n or '2'}"] = ("LEFT_shank", "servo")
-    BODY[f"mg996R_v2(Mirror){n}"] = ("RIGHT_shank", "servo")
-SKIP = {}  # label -> reason, for solids that belong to no body
+assert sorted(i for materials in groups.values() for ids in materials.values() for i in ids) == sorted(parts)
+relative = {}
+axes = {}
+soles = {}
+origins = {'pelvis': App.Vector(0, -25.45, 0)}
+for side, shafts, foot in [('LEFT', [97, 86, 72, 60], 110), ('RIGHT', [4, 16, 30, 42], 53)]:
+    parent = 'pelvis'
+    for link, number in zip(('roll', 'thigh', 'shank', 'foot'), shafts):
+        name = f'{side}_{link}'
+        origin, direction = shaft(number)
+        origins[name] = origin
+        relative[name] = vector(origin - origins[parent])
+        direction = vector(direction)
+        if (link in ('roll', 'foot') and direction.x * (-1 if side == 'LEFT' else 1) < 0
+                or link in ('thigh', 'shank') and direction.y < 0):
+            direction = -direction
+        axes[name] = direction
+        parent = name
+    face = max(parts[foot].Faces, key=lambda f: f.Area)
+    up = -vector(face.normalAt(0, 0))
+    x = vector(shaft(shafts[-1])[1])
+    x = (x - up * x.dot(up)).normalize()
+    if x.x < 0:
+        x = -x
+    y = up.cross(x)
+    centre = vector(face.CenterOfMass - origins[parent])
+    soles[side] = (centre, x, y, up)
 
-
-def origin(body):
-    """Body origin in the view frame, mm."""
-    if body == "pelvis":
-        return 0.0, 0.0, 0.0
-    side, link = body.split("_")
-    y = HIP_Y if side == "LEFT" else -HIP_Y
-    return 0.0, y, {"roll": 0.0, "thigh": 0.0, "shank": -THIGH, "foot": -THIGH - SHANK}[link]
-
-
-def cad_to_body(body):
-    """Matrix: CAD point -> view frame (x = z - HIP_Z, y = -x, z = HIP_Y - y), minus the body origin. A rotation."""
-    ox, oy, oz = origin(body)
-    m = App.Matrix()
-    m.A11, m.A12, m.A13, m.A14 = 0, 0, 1, -CAD_HIP_Z - ox
-    m.A21, m.A22, m.A23, m.A24 = -1, 0, 0, -oy
-    m.A31, m.A32, m.A33, m.A34 = 0, -1, 0, CAD_HIP_Y - oz
-    return m
-
-
-def main():
-    doc = App.newDocument("bp")
-    Import.insert(STEP, doc.Name)
-    groups, unknown = {}, []
-    for o in doc.Objects:
-        if o.TypeId != "Part::Feature" or not o.Shape.Solids or o.Shape.Volume < 1e-3:
-            continue
-        if o.Label in SKIP:
-            print(f"skip {o.Label}: {SKIP[o.Label]}")
-            continue
-        if o.Label not in BODY:
-            unknown.append(o.Label)
-            continue
-        s = o.Shape.copy()  # local coordinates -> assembly
-        s.Placement = o.getGlobalPlacement().multiply(o.Placement.inverse()).multiply(s.Placement)
-        groups.setdefault(BODY[o.Label], []).append((o.Label, s))
-    if unknown:
-        sys.exit(f"cad_to_meshes: parts that fit no body (add them to BODY or SKIP): {unknown}")
-    missing = set(BODY) - {lab for g in groups.values() for lab, _ in g}
-    if missing:
-        sys.exit(f"cad_to_meshes: parts listed in BODY but not in the STEP: {sorted(missing)}")
-    os.makedirs(OUT, exist_ok=True)
-    for f in os.listdir(OUT):
-        if f.endswith(".stl"):
-            os.remove(os.path.join(OUT, f))
-    for (body, mat), parts in sorted(groups.items()):
+transform = App.Matrix()
+transform.A11, transform.A12, transform.A13 = 0, 0, -1
+transform.A21, transform.A22, transform.A23 = -1, 0, 0
+transform.A31, transform.A32, transform.A33 = 0, 1, 0
+inertials = {}
+for body, materials in groups.items():
+    offset = -vector(origins[body])
+    transform.A14, transform.A24, transform.A34 = offset
+    weights = []
+    for kind, ids in materials.items():
         mesh = Mesh.Mesh()
-        for label, s in parts:
-            m = MeshPart.meshFromShape(Shape=s, LinearDeflection=LINEAR, AngularDeflection=ANGULAR)
-            budget = SMALL_BUDGET if s.Volume < 1000 and mat != "horn" else BUDGET[mat]
-            if m.CountFacets > budget:
-                m.decimate(budget)
-            mesh.addMesh(m)
-        mesh.transform(cad_to_body(body))
-        path = os.path.join(OUT, f"{body}_{mat}.stl")
-        mesh.write(path)
-        bb = mesh.BoundBox
-        print(f"{body:12s} {mat:5s} {len(parts):2d} parts {mesh.CountFacets:6d} tris  "
-              f"x[{bb.XMin:6.1f},{bb.XMax:6.1f}] y[{bb.YMin:6.1f},{bb.YMax:6.1f}] z[{bb.ZMin:6.1f},{bb.ZMax:6.1f}] mm")
-    print(f"wrote {len(groups)} meshes to {OUT}")
+        volume = sum(parts[i].Volume for i in ids)
+        for i in ids:
+            s = parts[i]
+            piece = MeshPart.meshFromShape(Shape=s, LinearDeflection=0.15, AngularDeflection=0.5)
+            budget = 200 if s.Volume < 1000 and kind == 'servo' else {'print': 4000, 'servo': 2500, 'horn': 600}[kind]
+            if piece.CountFacets > budget:
+                piece.decimate(budget)
+            mesh.addMesh(piece)
+            mass = (0.11 if body == 'pelvis' else 0.055) * s.Volume / volume if kind == 'servo' else s.Volume * (9e-7 if kind == 'print' else 1.2e-6)
+            weights.append((mass, vector(s.CenterOfMass - origins[body]) * 0.001))
+        mesh.transform(transform)
+        filename = f'{body}_{kind}.stl'
+        mesh.write(str(out / filename))
+    total = sum(m for m, _ in weights)
+    center = sum((p * m for m, p in weights), App.Vector()) / total
+    inertia = [total * 1e-5] * 3 + [0.0] * 3
+    for m, point in weights:
+        x, y, z = point - center
+        for index, term in enumerate((y*y+z*z, x*x+z*z, x*x+y*y, -x*y, -x*z, -y*z)):
+            inertia[index] += m * term
+    inertials[body] = {'mass': f'{total:.8g}', 'pos': fmt(center), 'fullinertia': fmt(inertia)}
 
-
-main()
+path = here / "model.xml"
+xml = ET.parse(path, parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
+pelvis = xml.find('./worldbody/body[@name="pelvis"]')
+low = min(vector(origins[f"{side}_foot"] - origins["pelvis"]).z + centre.z
+          - 55 * abs(x.z) - 30 * abs(y.z) for side, (centre, x, y, _) in soles.items())
+pelvis.set("pos", fmt((0, 0, -low + 2), .001))
+for name in groups:
+    body = xml.find(f'.//body[@name="{name}"]')
+    body.find("inertial").attrib = inertials[name]
+    if name != "pelvis":
+        body.set("pos", fmt(relative[name], .001))
+        body.find("joint").set("axis", fmt(axes[name]))
+    if name.endswith("_foot"):
+        side = name.split("_")[0]
+        centre, x, y, up = soles[side]
+        sole = body.find(f'geom[@name="{side}_sole"]')
+        sole.set("pos", fmt(centre + up * 1.5, .001))
+        sole.set("xyaxes", fmt((*x, *y)))
+        site = body.find("site")
+        site.set("pos", fmt(centre, .001))
+        site.set("xyaxes", sole.get("xyaxes"))
+path.write_text(ET.tostring(xml.getroot(), encoding="unicode") + "\n")
+print(f"Updated {len(groups)} bodies and their CAD meshes")

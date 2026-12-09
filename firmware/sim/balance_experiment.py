@@ -16,6 +16,7 @@ d = mujoco.MjData(m)
 qadr = m.jnt_qposadr[m.actuator_trnid[:, 0]]
 left = m.site('LEFT_sole').id
 right = m.site('RIGHT_sole').id
+left_sole_half_width = m.geom('LEFT_sole').size[1]
 bodies = m.body_mass[:, None]
 
 
@@ -91,7 +92,7 @@ def gravity_offset(q):
         zp = pose(q + delta)[0][2]
         zm = pose(q - delta)[0][2]
         gradient[i] = bodies.sum() * 9.81 * (zp - zm) / (2 * eps)
-    kp = np.array([physics.SERVO[physics.servo_of(physics.JOINTS[i % 4])]["kp"] for i in range(m.nu)])
+    kp = m.actuator_gainprm[:, 0]
     offset = gradient / kp
     print(f"Gravity compensation deg: {np.round(np.degrees(offset), 2).tolist()}", flush=True)
     return offset
@@ -114,7 +115,7 @@ for label, q in [('lift', q2), ('forward', q3)]:
     eps = 1e-5
     jac = np.column_stack([(metrics(q + np.eye(m.nu)[i]*eps) - metrics(q - np.eye(m.nu)[i]*eps)) / (2*eps) for i in range(m.nu)])
     uncertainty = np.abs(jac).sum(axis=1) * np.radians(3)
-    margin = physics.SOLE_HALF_W / 1000 - abs(nominal[0])
+    margin = left_sole_half_width - abs(nominal[0])
     print(f'{label} first-order +/-3 deg all joints: nominal lateral margin {margin*1000:.1f} mm, estimated CoM error bound {uncertainty[0]*1000:.1f} mm; nominal sole clearance {nominal[1]*1000:.1f} mm, estimated clearance error bound {uncertainty[1]*1000:.1f} mm', flush=True)
 
 # Start straight, move through the firmware standing pose, then the calculated crouch.

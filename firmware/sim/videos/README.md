@@ -1,6 +1,6 @@
 # MuJoCo videos of the earlier build (hip-roll MG996R, ankle pitch)
 
-**Historical recordings, 2026-11-29.** These videos describe the earlier v6 build (ankle pitch, TPU soles). Its CAD lives in the RMC archive. `sim/` now models the ankle-roll build.
+**Historical recordings, 2026-11-29.** These videos describe the earlier v6 build (ankle pitch, TPU soles). Its CAD lives in the RMC archive. The current desktop and web simulators use the shared [v7 model](../model.xml).
 
 Firmware recorded: `src/main.cpp` at md5 `ed4133525ed0b642f94f7d459b442f73` (uncommitted, on top of a4591f2).
 `setup()` goes straight (`setBasePosition`), waits 1 s, then runs `setWalkStance()` (a 4 s crouch). `loop()` runs

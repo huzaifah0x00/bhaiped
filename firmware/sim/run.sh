@@ -18,7 +18,7 @@ if [ "$1" = physics ]; then
   shift
   .pio/sim | uv run --no-project --with mujoco==4.0.1 --with numpy --with mediapy python sim/physics.py "$@"
 elif [ "$1" = hang ]; then
-  .pio/sim | uv run --no-project --with numpy --with matplotlib python sim/view.py --hang
+  .pio/sim | uv run --no-project --with mujoco==4.0.1 --with numpy --with matplotlib python sim/view.py --hang
 else
-  .pio/sim | uv run --no-project --with numpy --with matplotlib python sim/view.py
+  .pio/sim | uv run --no-project --with mujoco==4.0.1 --with numpy --with matplotlib python sim/view.py
 fi

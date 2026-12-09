@@ -46,9 +46,8 @@ def gravity_torque(a):
 def residual(a):
     com = standing_kinematics(a)
     tau = gravity_torque(a)
-    # The sole center is +10.2 mm from the ankle; prefer a small knee bend and
-    # a level-ish base, while discouraging gravity loads near motor stall.
-    return [(com[0] - .0102) / .012, (a[1] - np.radians(-10)) / .35,
+    # Prefer a centered load, a small knee bend, and a level-ish base.
+    return [com[0] / .012, (a[1] - np.radians(-10)) / .35,
             (a[0] + a[1] + np.radians(10)) / .5, *(tau / .10)]
 
 
@@ -56,7 +55,7 @@ opt = least_squares(residual, np.radians([0, -10]), bounds=(np.radians([-40, -35
 a = opt.x
 com = standing_kinematics(a)
 torques = gravity_torque(a)
-command = a + torques / physics.SERVO['MG90S']['kp']
+command = a + torques / m.actuator_gainprm[[m.actuator("LEFT_HIP").id, m.actuator("LEFT_KNEE").id], 0]
 print(f'Model pose hip/knee: {np.degrees(a).round(2)} deg; compensated targets: {np.degrees(command).round(2)} deg', flush=True)
 print(f'COM from sole origin: {np.round(com * 1000, 2)} mm; estimated hip/knee load each: {np.round(torques, 4)} N m', flush=True)
 

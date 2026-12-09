@@ -1,50 +1,30 @@
 #!/usr/bin/env python3
 """MuJoCo physics sim of the biped, driven by the firmware's servo stream ("S <servo name> <degrees>" on stdin).
 
-Unlike view.py (poses only), this one can fall over: it has the CAD mass model (mass.py), feet with contact and
-friction, and position servos with the MG90S / MG996R torque limits.
+The desktop and browser simulators share model.xml and its v7 CAD meshes. The pelvis can
+move freely on the floor or be fixed in the air for stand mode.
 
     sim/run.sh physics                         live viewer
     sim/run.sh physics --demo [pose number]    cycle through low-torque pose examples
     sim/run.sh physics --manual                move grouped joints with the arrow keys
     sim/run.sh physics --record step.mp4 12    record 12 s of firmware, simulate it, write a video and a summary
-
-Geometry is fk.py's DH chain (ankle-roll build: hip roll, hip pitch, knee, ankle roll), hips 2 x 37.9 mm apart.
-x forward (long end of the feet), y left, z up. Joint angles are the model's (fk.py: model = SIGN * (servo - 90)).
-
-Visuals are the CAD parts (sim/meshes/<body>_<material>.stl, made by `freecadcmd sim/cad_to_meshes.py`). The
-dynamics come from the mass.py inertials and the box soles (collision group 3, hidden by default; the MuJoCo viewer
-shows them with the "3" key). The meshes also collide, but only with the floor, so a robot that falls over lands on
-it. The legs do not collide with each other (only the two soles do).
-The default is the bench assembly: the pelvis and hip-roll carriers are turned front-to-back relative to CAD.
 """
-import glob
-import os
 import sys
 import threading
 import time
+from pathlib import Path
 from queue import SimpleQueue
+from xml.etree import ElementTree as ET
 
 import mujoco
 import numpy as np
 
-import mass
-from fk import DH, HIP_Y, JOINTS, LEGS, MODEL_REVISION, SIGN, SOLE_BACK, SOLE_FRONT, SOLE_HALF_W
+from fk import JOINTS, LEGS, SIGN
 
-THIGH, SHANK, FOOT_H = (abs(DH[i][0]) for i in (2, 3, 4))  # 59.6, 74.5, 31.0 mm
-SOLE_T = 3.0  # mm, thickness of the foot's floor plate (the collision box)
-# Servos. Torque at 5-6 V; kp sets how many degrees of error reach full torque; damping caps the speed near the
-# rated 0.1 s/60 deg (MG90S) / 0.17 s/60 deg (MG996R). Real servos are softer: this is an optimistic servo.
-SERVO = {"MG90S": dict(torque=0.2, kp=4.0, damping=0.02, armature=0.0005),   # hip roll, hip pitch, knee
-         "MG996R": dict(torque=0.9, kp=15.0, damping=0.15, armature=0.001)}  # ankle roll
-servo_of = lambda joint: "MG996R" if joint == "ANKLE" else "MG90S"
-FRICTION = 0.4  # bare PETG sole on a table: a guess (the TPU soles of the earlier build were modelled as 0.8)
-MESH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "meshes")
+MODEL_PATH = Path(__file__).resolve().with_name("model.xml")
+MESH_DIR = MODEL_PATH.parent / "meshes"
 SETTLE = 0.5  # s of simulation before the firmware's clock starts: the robot drops onto its feet
 START_POSE = 0.05  # s: commands this soon after the first one are the pose the robot starts in
-MATERIALS = {"print": "0.93 0.91 0.8 1",   # printed parts (PETG)
-             "servo": "0.13 0.13 0.15 1",  # servo bodies
-             "horn": "0.55 0.56 0.6 1"}    # servo horns and the MG996R arms
 # Highlight each servo and its output horn. The two hip-roll
 # cases share the pelvis mesh, so use their individual roll carriers instead.
 MOTOR_MESHES = {
@@ -57,131 +37,19 @@ TORQUE_COLOR_STOPS = (0., 0.65, 1., 1.5)  # fractions of the motor torque limit
 TORQUE_RGB = ((0.24, 0.72, 0.42), (1., 0.68, 0.12), (1., 0.21, 0.12), (0.65, 0.01, 0.09))
 
 
-def _meshes():
-    """{body name: [material, ...]} for the STLs in MESH_DIR."""
-    out = {}
-    for f in sorted(glob.glob(os.path.join(MESH_DIR, "*.stl"))):
-        body, mat = os.path.basename(f)[:-4].rsplit("_", 1)
-        out.setdefault(body, []).append(mat)
-    if not out:
-        sys.exit(f"physics.py: no meshes in {MESH_DIR}; run `freecadcmd sim/cad_to_meshes.py` from firmware/")
-    return out
+def build_xml(*, hanging=False, mesh_dir=MESH_DIR):
+    scene = ET.parse(MODEL_PATH).getroot()
+    scene.find("compiler").set("meshdir", str(mesh_dir))
+    if hanging:
+        pelvis = scene.find("./worldbody/body[@name='pelvis']")
+        pelvis.remove(pelvis.find("freejoint"))
+        x, y, z = map(float, pelvis.get("pos").split())
+        pelvis.set("pos", f"{x:g} {y:g} {z + 0.148:.8g}")
+    return ET.tostring(scene, encoding="unicode")
 
 
-def _visual(meshes, body, *, bench=False):
-    """Body mesh geoms; the sole box stands in for the printed foot in collisions."""
-    link = body
-    pose = ""
-    if bench:
-        pose = ' quat="0 0 0 1"'  # turn the pelvis or roll carrier 180° about its own vertical axis
-        if body.endswith("_roll"):
-            body = "RIGHT_roll" if body.startswith("LEFT_") else "LEFT_roll"
-    cls = lambda m: "visual" if (body.endswith("_foot") and m == "print") else "solid"
-    return "".join(f'<geom name="{link}_{m}" class="{cls(m)}" mesh="{body}_{m}" material="{m}"{pose}/>'
-                   for m in meshes[body])
-
-
-def _inertial(points, origin):
-    """<inertial> for point masses [(g, view-frame mm)] in a body whose origin is at `origin` (view frame, mm)."""
-    m = np.array([p[0] for p in points]) / 1000
-    r = (np.array([p[1] for p in points]) - origin) / 1000
-    c = (m[:, None] * r).sum(0) / m.sum()
-    d = r - c
-    inertia = sum(mi * (di @ di * np.eye(3) - np.outer(di, di)) for mi, di in zip(m, d)) + np.eye(3) * m.sum() * 1e-5
-    f = lambda v: " ".join(f"{x:.6g}" for x in v)
-    full = [inertia[0, 0], inertia[1, 1], inertia[2, 2], inertia[0, 1], inertia[0, 2], inertia[1, 2]]
-    return f'<inertial pos="{f(c)}" mass="{m.sum():.6g}" fullinertia="{f(full)}"/>'
-
-
-def build_xml(*, bench=True, hanging=False):
-    mm = lambda *v: " ".join(f"{x / 1000:.6g}" for x in v)
-    meshes = _meshes()
-    pelvis = mass.pelvis_points(bench=bench)
-    legs = ""
-    for name, side in LEGS.items():
-        points = mass.leg_points(side, bench=bench)
-        parts = {k: [(m, p) for kk, m, p in points if kk == k] for k in (1, 2, 3, 4)}
-        hip = np.array([0, side * HIP_Y, 0])
-        knee, ankle = hip - [0, 0, THIGH], hip - [0, 0, THIGH + SHANK]
-        roll_axis = "-1 0 0" if side > 0 else "1 0 0"  # model roll + swings the part below inward on both legs
-        act = lambda j: f'class="{servo_of(j)}"'
-        legs += f'''
-      <body name="{name}_roll" pos="{mm(*hip)}">
-        {_inertial(parts[1], hip)}
-        <joint name="{name}_HIP_ROLL" axis="{roll_axis}" {act("HIP_ROLL")}/>
-        {_visual(meshes, f"{name}_roll", bench=bench)}
-        <body name="{name}_thigh">
-          {_inertial(parts[2], hip)}
-          <joint name="{name}_HIP" axis="0 1 0" {act("HIP")}/>
-          {_visual(meshes, f"{name}_thigh")}
-          <body name="{name}_shank" pos="0 0 {-THIGH / 1000}">
-            {_inertial(parts[3], knee)}
-            <joint name="{name}_KNEE" axis="0 1 0" {act("KNEE")}/>
-            {_visual(meshes, f"{name}_shank")}
-            <body name="{name}_foot" pos="0 0 {-SHANK / 1000}">
-              {_inertial(parts[4], ankle)}
-              <joint name="{name}_ANKLE" axis="{roll_axis}" {act("ANKLE")}/>
-              {_visual(meshes, f"{name}_foot")}
-              <geom name="{name}_sole" class="sole" type="box"
-                    pos="{mm((SOLE_FRONT - SOLE_BACK) / 2, 0, -FOOT_H + SOLE_T / 2)}"
-                    size="{mm((SOLE_FRONT + SOLE_BACK) / 2, SOLE_HALF_W, SOLE_T / 2)}"/>
-              <site name="{name}_sole" pos="{mm(0, 0, -FOOT_H)}" group="4"/>
-            </body>
-          </body>
-        </body>
-      </body>'''
-    actuators = "\n".join(
-        f'    <position name="{l}_{j}" joint="{l}_{j}" class="{servo_of(j)}"/>' for l in LEGS for j in JOINTS)
-    servo_defaults = "".join(f'''
-    <default class="{k}">
-      <joint damping="{s["damping"]}" armature="{s["armature"]}" range="-150 150"/>
-      <position kp="{s["kp"]}" forcerange="-{s["torque"]} {s["torque"]}" ctrlrange="-3 3"/>
-    </default>''' for k, s in SERVO.items())
-    start_z = (THIGH + SHANK + FOOT_H) / 1000 + (0.15 if hanging else 0.002)
-    return f'''
-<mujoco model="bhaiped-{MODEL_REVISION}{'-bench' if bench else ''}">
-  <compiler meshdir="{MESH_DIR}"/>
-  <!-- Elliptic friction cones and noslip: with MuJoCo's defaults (pyramidal, impratio 1) loaded soles creep along
-       the floor. Two feet that push against each other then slid ~5 mm/s apart until the robot fell. -->
-  <option timestep="0.0005" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="5"/>
-  <statistic center="0 0 0.08" extent="0.35"/>
-  <visual>
-    <global offwidth="1280" offheight="720"/>
-    <headlight ambient="0.3 0.3 0.3" diffuse="0.4 0.4 0.4"/>
-    <quality shadowsize="8192"/>
-  </visual>
-  <default>
-    <!-- Collision bits: 1 = soles (floor and each other), 2 = body meshes (floor only). -->
-    <geom contype="0" conaffinity="0"/>
-    <default class="visual"><geom type="mesh" group="0"/></default>
-    <default class="solid"><geom type="mesh" group="0" contype="2" friction="{FRICTION} 0.01 0.001"/></default>
-    <default class="sole"><geom contype="1" conaffinity="1" group="3" friction="{FRICTION} 0.01 0.001" rgba="0.2 0.2 0.2 0.3"/></default>
-{servo_defaults}
-  </default>
-  <asset>
-    <texture name="grid" type="2d" builtin="checker" rgb1=".85 .85 .85" rgb2=".75 .75 .75" width="300" height="300"/>
-    <material name="grid" texture="grid" texrepeat="20 20"/>
-    {"".join(f'<material name="{k}" rgba="{v}" specular="0.3" shininess="0.4"/>' for k, v in MATERIALS.items())}
-    {"".join(f'<mesh name="{b}_{m}" file="{b}_{m}.stl" scale="0.001 0.001 0.001"/>' for b, ms in meshes.items() for m in ms)}
-  </asset>
-  <worldbody>
-    <light pos="0.3 -0.3 0.8" dir="-0.3 0.3 -0.8" diffuse="0.6 0.6 0.6"/>
-    <geom name="floor" type="plane" size="1 1 0.01" material="grid" rgba="1 1 1 1" contype="1" conaffinity="3" friction="{FRICTION} 0.01 0.001"/>
-    <body name="pelvis" pos="0 0 {start_z}">
-      {'' if hanging else '<freejoint/>'}
-      {_inertial(pelvis, np.zeros(3))}
-      {_visual(meshes, "pelvis", bench=bench)}
-      <site name="imu" group="4"/>{legs}
-    </body>
-  </worldbody>
-  <actuator>
-{actuators}
-  </actuator>
-</mujoco>'''
-
-
-def model(*, bench=True, hanging=False):
-    return mujoco.MjModel.from_xml_string(build_xml(bench=bench, hanging=hanging))
+def model(*, hanging=False):
+    return mujoco.MjModel.from_xml_string(build_xml(hanging=hanging))
 
 
 def servo_to_ctrl(name, deg):

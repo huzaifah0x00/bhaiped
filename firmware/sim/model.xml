@@ -1,6 +1,6 @@
-<!-- CAD source: cad/bp v7/Robot Assembly.STEP. Hip links: hip_ankle_link_pitch_clearance.step. Mass and inertia are estimates. -->
 <mujoco model="bhaiped-v7">
-  <compiler meshdir="" />
+  <!-- CAD source: cad/bp v7/Robot Assembly.STEP. Hip links: hip_ankle_link_pitch_clearance.step. Mass and inertia are estimates. -->
+  <compiler meshdir="meshes" />
   <option timestep="0.0005" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="5" />
   <statistic center="0 0 0.08" extent="0.35" />
   <visual>
@@ -67,9 +67,9 @@
       <body name="LEFT_roll" pos="0.025 0.03635 0">
         <inertial mass="0.079032411" pos="-0.046092221 0.0042188364 -8.7982891e-05" fullinertia="2.3880037e-06 2.3556735e-06 3.9297998e-06 8.8252931e-07 -1.8409429e-08 3.2840423e-08" />
         <joint name="LEFT_HIP_ROLL" axis="-1 0 0" class="MG996R" />
-        <geom name="LEFT_roll_horn" class="solid" mesh="RIGHT_roll_horn" material="horn" />
-        <geom name="LEFT_roll_print" class="solid" mesh="RIGHT_roll_print" material="print" />
-        <geom name="LEFT_roll_servo" class="solid" mesh="RIGHT_roll_servo" material="servo" />
+        <geom name="LEFT_roll_horn" class="solid" mesh="LEFT_roll_horn" material="horn" />
+        <geom name="LEFT_roll_print" class="solid" mesh="LEFT_roll_print" material="print" />
+        <geom name="LEFT_roll_servo" class="solid" mesh="LEFT_roll_servo" material="servo" />
         <body name="LEFT_thigh" pos="-0.05775 0.015746576 -0.00032839416">
           <inertial mass="0.08918042" pos="-0.00076841915 0.0073622266 -0.060747384" fullinertia="2.1154651e-05 1.7325219e-05 4.7486185e-06 7.321587e-08 -2.0653318e-07 5.8531999e-06" />
           <joint name="LEFT_HIP" axis="0 0.99978261 -0.020850423" class="MG996R" />
@@ -88,7 +88,7 @@
               <geom name="LEFT_foot_horn" class="solid" mesh="LEFT_foot_horn" material="horn" />
               <geom name="LEFT_foot_print" class="visual" mesh="LEFT_foot_print" material="print" />
               <geom name="LEFT_sole" class="sole" type="box" pos="0.017037135 -0.00044651007 -0.028714921" size=".055 .03 .0015" xyaxes="0.99991957 -0.00026444992 -0.012680435 6.777953e-05 0.99987975 -0.015507673" />
-              <site name="LEFT_sole" pos="0.01701811 -0.00046976842 -0.03021462" group="4" />
+              <site name="LEFT_sole" pos="0.01701811 -0.00046976842 -0.03021462" group="4" xyaxes="0.99991957 -0.00026444992 -0.012680435 6.777953e-05 0.99987975 -0.015507673" />
             </body>
           </body>
         </body>
@@ -96,9 +96,9 @@
       <body name="RIGHT_roll" pos="0.025 -0.03635 0">
         <inertial mass="0.079032411" pos="-0.046092221 -0.0042176282 0.00013391955" fullinertia="2.3880037e-06 2.3565754e-06 3.9288979e-06 -8.822765e-07 2.801882e-08 4.9973387e-08" />
         <joint name="RIGHT_HIP_ROLL" axis="1 0 0" class="MG996R" />
-        <geom name="RIGHT_roll_horn" class="solid" mesh="LEFT_roll_horn" material="horn" />
-        <geom name="RIGHT_roll_print" class="solid" mesh="LEFT_roll_print" material="print" />
-        <geom name="RIGHT_roll_servo" class="solid" mesh="LEFT_roll_servo" material="servo" />
+        <geom name="RIGHT_roll_horn" class="solid" mesh="RIGHT_roll_horn" material="horn" />
+        <geom name="RIGHT_roll_print" class="solid" mesh="RIGHT_roll_print" material="print" />
+        <geom name="RIGHT_roll_servo" class="solid" mesh="RIGHT_roll_servo" material="servo" />
         <body name="RIGHT_thigh" pos="-0.05775 -0.015742066 0.00049985024">
           <inertial mass="0.08918042" pos="1.0437057e-09 -0.010545664 -0.060281229" fullinertia="2.115725e-05 1.667588e-05 5.3953579e-06 0 0 -6.4816536e-06" />
           <joint name="RIGHT_HIP" axis="0 0.99949627 -0.031736523" class="MG996R" />
@@ -117,7 +117,7 @@
               <geom name="RIGHT_foot_horn" class="solid" mesh="RIGHT_foot_horn" material="horn" />
               <geom name="RIGHT_foot_print" class="visual" mesh="RIGHT_foot_print" material="print" />
               <geom name="RIGHT_sole" class="sole" type="box" pos="0.0174 -0.0010752171 -0.02847971" size=".055 .03 .0015" xyaxes="1 0 0 0 0.99928809 -0.037726917" />
-              <site name="RIGHT_sole" pos="0.0174 -0.0011318075 -0.029978643" group="4" />
+              <site name="RIGHT_sole" pos="0.0174 -0.0011318075 -0.029978643" group="4" xyaxes="1 0 0 0 0.99928809 -0.037726917" />
             </body>
           </body>
         </body>
