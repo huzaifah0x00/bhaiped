@@ -6,6 +6,8 @@ const channels = [0, 1, 2, 3, 8, 9, 10, 11];
 const jointLabels = ['L hip roll', 'L hip pitch', 'L knee', 'L ankle roll', 'R hip roll', 'R hip pitch', 'R knee', 'R ankle roll'];
 const poseKey = 'bhaiped-poses';
 const animationKey = 'bhaiped-animations';
+const poseExchange = $('biped-pose-exchange');
+const animationExchange = $('biped-animation-exchange');
 const SERVICE = '4f994a00-0900-4e16-91e2-1dd106e5f87d', COMMAND = '4f994a01-0900-4e16-91e2-1dd106e5f87d', STATE = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
 let draft = Array(8).fill(0), leg = 'left', selected = 0;
 const jointLimits = channels.map(ch => ch === 9 ? [-45, 90] : [-90, 90]);
@@ -47,6 +49,9 @@ function nudge(delta) {
   } else updateDraft(indices[0], draft[indices[0]] + delta);
 }
 function renderEditor() {
+  if (pendingPoseSave && pendingPoseSave.deg.some((value, index) => value !== draft[index])) {
+    resetPoseSave();
+  }
   document.querySelectorAll('#leg-picker button').forEach(b => { const active = b.dataset.leg === leg; b.classList.toggle('selected', active); b.setAttribute('aria-pressed', active); });
   $('#joint-list').replaceChildren(...joints.map((name, i) => {
     const button = document.createElement('button'); button.className = `joint-select${selected === i ? ' selected' : ''}`;
@@ -58,18 +63,18 @@ function renderEditor() {
   $('#selected-value').textContent = leg === 'both' ? `${angle(draft[selected])} / ${angle(draft[selected + 4])}` : angle(draft[selected + (leg === 'right' ? 4 : 0)]);
   document.querySelectorAll('.joint-value').forEach(el => { const i = Number(el.dataset.index); if (document.activeElement !== el) el.value = draft[i]; el.min = limits[i][0]; el.max = limits[i][1]; });
   renderPower();
+  poseExchange.requestUpdate();
 }
 $('#leg-picker').addEventListener('click', event => { const button = event.target.closest('[data-leg]'); if (button) { leg = button.dataset.leg; renderEditor(); } });
 document.querySelector('.nudger').addEventListener('click', event => { const button = event.target.closest('[data-step]'); if (button) nudge(Number(button.dataset.step)); });
 document.querySelector('.quick-adjust').addEventListener('click', event => {
   const button = event.target.closest('[data-group]'); if (!button) return;
-  // These are incremental kinematic starting points, not calibrated motion primitives.
   const changes = button.dataset.group === 'crouch' ? [[1, 1], [2, -1], [5, -1], [6, 1]] : [[0, 1], [3, -1], [4, 1], [7, -1]];
   const direction = Number(button.dataset.direction);
   if (changes.some(([i, sign]) => draft[i] + direction * sign < limits[i][0] || draft[i] + direction * sign > limits[i][1])) { notice('A joint is at its limit'); return; }
   changes.forEach(([i, sign]) => updateDraft(i, draft[i] + direction * sign));
 });
-document.addEventListener('keydown', event => { if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return; if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); nudge((event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 5 : 1)); } });
+document.addEventListener('keydown', event => { if (event.target.closest?.('input, textarea, select, .controls-right')) return; if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); nudge((event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 5 : 1)); } });
 $('#joint-inputs').replaceChildren(...joints.map((name, j) => {
   const row = document.createElement('div'); row.className = 'joint-row'; const title = document.createElement('span'); title.textContent = name; row.append(title);
   [j, j + 4].forEach(i => { const input = document.createElement('input'); input.type = 'number'; input.step = '.5'; input.className = 'joint-value'; input.dataset.index = i; input.setAttribute('aria-label', jointLabels[i] + ' degrees'); input.addEventListener('change', () => { if (input.value === '' || !Number.isFinite(input.valueAsNumber)) { input.value = draft[i]; return; } updateDraft(i, input.valueAsNumber); input.value = draft[i]; }); row.append(input); }); return row;
@@ -181,6 +186,7 @@ function renderPower() {
 }
 
 let poses = [];
+let pendingPoseSave = null;
 const animation = [];
 let savedAnimations = [];
 let animationTimer = null;
@@ -190,22 +196,70 @@ function validPose(pose) {
     pose.deg.length === 8 && pose.deg.every(Number.isFinite);
 }
 
+function makePose(pose) {
+  return { ...pose, id: crypto.randomUUID() };
+}
+
+function findPose(id) {
+  return poses.find(pose => pose.id === id);
+}
+
+function matchPose({ name, deg }, library = poses) {
+  const named = library.filter(pose => pose.name === name);
+  return named.findLast(pose => deg.every((value, index) => value === pose.deg[index])) ?? named.at(-1);
+}
+
+function resolveSteps(steps) {
+  return steps.map(step => ({ ...findPose(step.poseId), hold: step.hold }));
+}
+
+function poseInUse(id) {
+  const usesPose = step => step.poseId === id;
+  return animation.some(usesPose) || savedAnimations.some(item => item.steps.some(usesPose));
+}
+
+let migrated = false;
+try {
+  const stored = JSON.parse(localStorage.getItem(poseKey));
+  if (Array.isArray(stored)) {
+    poses = stored.filter(validPose).map(pose => {
+      if (typeof pose.id === 'string' && pose.id) return pose;
+      migrated = true;
+      return makePose(pose);
+    });
+  }
+} catch { /* ignore a malformed old store */ }
+
 try {
   const stored = JSON.parse(localStorage.getItem(animationKey));
+  const originalPoses = poses.slice();
   if (Array.isArray(stored)) {
     savedAnimations = stored.filter(item => typeof item?.name === 'string' &&
       Array.isArray(item.steps) && item.steps.length && item.steps.every(step =>
-        validPose(step) && Number.isFinite(step.hold ?? item.hold)
+        (findPose(step?.poseId) || validPose(step)) && Number.isFinite(step.hold ?? item.hold)
       )).map(item => ({
         name: item.name,
-        steps: item.steps.map(step => ({ ...step, hold: step.hold ?? item.hold }))
+        steps: item.steps.map(step => {
+          if (findPose(step.poseId)) return { poseId: step.poseId, hold: step.hold ?? item.hold };
+          migrated = true;
+          let pose = matchPose(step, originalPoses) ?? poses.find(saved =>
+            saved.name === step.name && saved.deg.every((value, index) => value === step.deg[index])
+          );
+          if (!pose) {
+            pose = makePose({ name: step.name, deg: step.deg });
+            poses.push(pose);
+          }
+          return { poseId: pose.id, hold: step.hold ?? item.hold };
+        })
       }));
   }
 } catch { /* ignore a malformed store */ }
 
-function persistAnimations() {
+if (migrated && persist()) persistAnimations();
+
+function persistAnimations(next = savedAnimations) {
   try {
-    localStorage.setItem(animationKey, JSON.stringify(savedAnimations));
+    localStorage.setItem(animationKey, JSON.stringify(next));
     return true;
   } catch {
     notice('Could not save animations in browser storage');
@@ -214,6 +268,7 @@ function persistAnimations() {
 }
 
 function renderSavedAnimations() {
+  animationExchange.requestUpdate();
   $('#saved-animations').replaceChildren(...savedAnimations.map((item, index) => {
     const row = document.createElement('div');
     row.className = 'saved-pose';
@@ -253,6 +308,7 @@ $('#save-animation').addEventListener('click', () => {
   if (persistAnimations()) notice(`Saved ${name}`);
   renderSavedAnimations();
 });
+$('#animation-name').addEventListener('input', () => animationExchange.requestUpdate());
 
 function validHolds() {
   return Array.from(document.querySelectorAll('#animation-list input')).every(input => input.reportValidity());
@@ -268,14 +324,18 @@ function renderPlaybackControls() {
 }
 
 function renderAnimation() {
+  animationExchange.requestUpdate();
+  $('#empty-animation').hidden = animation.length > 0;
   const playing = animationTimer !== null || Boolean(robotPlayback);
   const play = $('#play-animation');
   play.disabled = !sim.model || !animation.length || Boolean(robotPlayback);
   play.textContent = animationTimer !== null ? 'Stop preview' : 'Play in simulation';
   renderPlaybackControls();
   $('#save-animation').disabled = playing || !animation.length;
+  $('#loop-animation').disabled = playing;
   document.querySelectorAll('#pose-list .add-to-animation').forEach(button => { button.disabled = playing; });
-  $('#animation-list').replaceChildren(...animation.map((pose, index) => {
+  $('#animation-list').replaceChildren(...animation.map((step, index) => {
+    const pose = findPose(step.poseId);
     const row = document.createElement('li');
     const name = document.createElement('span');
     name.textContent = pose.name;
@@ -289,9 +349,12 @@ function renderAnimation() {
     hold.step = '0.1';
     hold.required = true;
     hold.disabled = playing;
-    hold.value = Number.isFinite(pose.hold) ? pose.hold : '';
+    hold.value = Number.isFinite(step.hold) ? step.hold : '';
     hold.setAttribute('aria-label', `Hold seconds for step ${index + 1}, ${pose.name}`);
-    hold.addEventListener('input', () => { pose.hold = hold.valueAsNumber; });
+    hold.addEventListener('input', () => {
+      step.hold = hold.valueAsNumber;
+      animationExchange.requestUpdate();
+    });
     label.append(hold);
     const remove = document.createElement('button');
     remove.className = 'text-button';
@@ -324,6 +387,8 @@ $('#play-robot-animation').addEventListener('click', async () => {
     return;
   }
   if (!writer || animationTimer !== null || !animation.length || !validHolds()) return;
+  const steps = resolveSteps(animation);
+  const repeat = $('#loop-animation').checked;
   const connection = writer, reader = stateReader;
   const playback = {};
   const active = () => robotPlayback === playback;
@@ -343,7 +408,7 @@ $('#play-robot-animation').addEventListener('click', async () => {
     const value = await withRobotIo(() => active() && reader.readValue());
     if (!active()) return;
     recordState(parseState(new TextDecoder().decode(value)));
-    const invalid = animation.find(pose => pose.deg.some((angle, i) => angle < limits[i][0] || angle > limits[i][1]));
+    const invalid = steps.find(pose => pose.deg.some((angle, i) => angle < limits[i][0] || angle > limits[i][1]));
     if (invalid) {
       finishRobotAnimation(`Pose ${invalid.name} has an angle outside the connected robot limits.`);
       return;
@@ -354,8 +419,10 @@ $('#play-robot-animation').addEventListener('click', async () => {
     const degreesPerMs = speed / 1000;
     const moves = robotTargets.map(target => ({ from: target, target, start: performance.now() }));
     await write(`V ${speed}`);
-    for (const [index, pose] of animation.entries()) {
-      status.textContent = `Sending ${pose.name} to robot (${index + 1}/${animation.length})`;
+    let index = 0;
+    while (active() && index < steps.length) {
+      const pose = steps[index];
+      status.textContent = `Sending ${pose.name} to robot (${index + 1}/${steps.length})`;
       for (const [i, channel] of channels.entries()) {
         const move = moves[i];
         const travelled = Math.max(0, performance.now() - move.start) * degreesPerMs;
@@ -367,16 +434,17 @@ $('#play-robot-animation').addEventListener('click', async () => {
         powered[i] = true;
       }
       const arrival = Math.max(...moves.map(move => move.start + Math.abs(move.target - move.from) / degreesPerMs));
-      const hold = index === animation.length - 1 ? Math.max(0, pose.hold) : pose.hold;
+      const hold = index === steps.length - 1 ? Math.max(0, pose.hold) : pose.hold;
       const delay = Math.max(0, arrival - performance.now() + hold * 1000);
-      status.textContent = `Playing ${pose.name} on robot (${index + 1}/${animation.length})`;
+      status.textContent = `Playing ${pose.name} on robot (${index + 1}/${steps.length})`;
       await new Promise(resolve => {
         const timer = setTimeout(resolve, delay);
         playback.wake = () => { clearTimeout(timer); resolve(); };
       });
-      if (!active()) return;
+      index += 1;
+      if (repeat && index === steps.length) index = 0;
     }
-    finishRobotAnimation('Robot animation complete');
+    if (active()) finishRobotAnimation('Robot animation complete');
   } catch (error) {
     if (active()) finishRobotAnimation(`Robot playback ended: ${error.message}`);
   }
@@ -397,13 +465,15 @@ $('#play-animation').addEventListener('click', () => {
     stopAnimation();
     return;
   }
-  if (!validHolds()) return;
+  if (!animation.length || !validHolds()) return;
+  const steps = resolveSteps(animation);
+  const repeat = $('#loop-animation').checked;
   const status = $('#animation-status');
   status.hidden = false;
   let index = 0;
   function waitForPose() {
-    const { name, hold } = animation[index - 1];
-    if (hold < 0 && index < animation.length && sim.remainingMoveSeconds() <= -hold) {
+    const { name, hold } = steps[index - 1];
+    if (hold < 0 && index < steps.length && sim.remainingMoveSeconds() <= -hold) {
       animationTimer = setTimeout(playStep, 0);
       return;
     }
@@ -415,46 +485,217 @@ $('#play-animation').addEventListener('click', () => {
     animationTimer = setTimeout(playStep, Math.max(0, hold) * 1000);
   }
   function playStep() {
-    const pose = animation[index];
+    if (repeat && index === steps.length) index = 0;
+    const pose = steps[index];
     if (!pose) {
       stopAnimation();
       return;
     }
     sim.setPose(pose.deg);
     index += 1;
-    status.textContent = `Moving to ${pose.name} (${index}/${animation.length})`;
+    status.textContent = `Moving to ${pose.name} (${index}/${steps.length})`;
     waitForPose();
   }
   playStep();
   renderAnimation();
 });
 
-try { const value = JSON.parse(localStorage.getItem(poseKey)); if (Array.isArray(value)) poses = value.filter(validPose); } catch { /* ignore a malformed old store */ }
-function persist() { try { localStorage.setItem(poseKey, JSON.stringify(poses)); } catch { notice('Could not save in browser storage'); } }
-function poseCode(p) { return `{${p.deg.map(v => round(v)).join(', ')}}, // ${p.name.replace(/[\r\n]/g, ' ')}`; }
-async function copy(text) { try { await navigator.clipboard.writeText(text); notice('Copied pose for setPose'); } catch { notice('Clipboard unavailable'); } }
+function persist(next = poses) {
+  try {
+    localStorage.setItem(poseKey, JSON.stringify(next));
+    return true;
+  } catch {
+    notice('Could not save in browser storage');
+    return false;
+  }
+}
+function poseCode(p) { return `{${p.deg.join(', ')}}, // ${p.name.replace(/[\r\n]/g, ' ')}`; }
+
+const numberText = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+function exchangeLines(text) {
+  return text.split(/\r?\n/).map((raw, i) => [raw.trim(), i + 1])
+    .filter(([line]) => line && !line.startsWith('//') && !/^```(?:\w+)?$/.test(line));
+}
+
+function parsePoseLine(line, lineNumber, defaultName) {
+  const match = line.match(/^\{([^{}]+)\}\s*,?\s*(?:\/\/\s*(.*))?$/);
+  const values = match?.[1].split(',').map(value => value.trim());
+  if (values?.length !== 8 || !values.every(value => numberText.test(value))) {
+    throw new Error(`Line ${lineNumber} needs eight comma-separated angles in braces.`);
+  }
+  const deg = values.map(Number);
+  const invalid = deg.findIndex((value, joint) => value < jointLimits[joint][0] || value > jointLimits[joint][1]);
+  if (invalid !== -1) {
+    const [min, max] = jointLimits[invalid];
+    throw new Error(`Line ${lineNumber}: ${jointLabels[invalid]} must be between ${min}° and ${max}°.`);
+  }
+  return { name: match[2]?.trim() || defaultName, deg };
+}
+
+function parsePoseText(text) {
+  const lines = exchangeLines(text);
+  if (!lines.length) throw new Error('Paste at least one pose.');
+  return lines.map(([line, lineNumber], index) => parsePoseLine(line, lineNumber, `Pose ${poses.length + index + 1}`));
+}
+
+function animationCode({ name, steps }) {
+  return [`Animation: ${name.replace(/[\r\n]/g, ' ')}`, ...steps.map(step => `${step.hold}s ${poseCode(step)}`)].join('\n');
+}
+
+function parseAnimationText(text) {
+  const result = [];
+  let current;
+  for (const [line, lineNumber] of exchangeLines(text)) {
+    const header = line.match(/^Animation:\s*(.*)$/i);
+    if (header) {
+      if (current && !current.steps.length) throw new Error(`Animation “${current.name}” needs at least one step.`);
+      const name = header[1].trim();
+      if (!name) throw new Error(`Line ${lineNumber} needs an animation name.`);
+      current = { name, steps: [] };
+      result.push(current);
+      continue;
+    }
+    if (!current) throw new Error(`Line ${lineNumber} needs an “Animation: name” heading before any steps.`);
+    const step = line.match(/^(\S+)s\s+(\{.*)$/i);
+    if (!step || !numberText.test(step[1])) throw new Error(`Line ${lineNumber} needs a hold time before the pose, such as 1s.`);
+    const hold = Number(step[1]);
+    if (!Number.isFinite(hold) || Math.abs(hold) > 3600 || Math.abs(hold * 10 - Math.round(hold * 10)) > 1e-9) {
+      throw new Error(`Line ${lineNumber}: hold time must be from −3600s to 3600s in 0.1s increments.`);
+    }
+    current.steps.push({ ...parsePoseLine(step[2], lineNumber, `Step ${current.steps.length + 1}`), hold });
+  }
+  if (!current) throw new Error('Paste at least one animation.');
+  if (!current.steps.length) throw new Error(`Animation “${current.name}” needs at least one step.`);
+  return result;
+}
+
+function previewImport(imported, existing, serialize) {
+  const seen = new Set(existing.map(serialize));
+  const additions = [];
+  for (const item of imported) {
+    const key = serialize(item);
+    if (seen.has(key)) continue;
+    additions.push(item);
+    seen.add(key);
+  }
+  return { additions, duplicates: imported.length - additions.length };
+}
+
+poseExchange.exportItems = source => {
+  const selection = source === 'current' ? [{ name: 'Current pose', deg: draft }] : poses;
+  return selection.map(poseCode).join('\n');
+};
+poseExchange.previewItems = text => previewImport(parsePoseText(text), poses, poseCode);
+poseExchange.saveItems = additions => {
+  const next = [...poses, ...additions.map(makePose)];
+  if (!persist(next)) return false;
+  poses = next;
+  renderPoses();
+  return true;
+};
+
+animationExchange.exportItems = source => {
+  if (source === 'saved') return savedAnimations.map(item =>
+    animationCode({ ...item, steps: resolveSteps(item.steps) })
+  ).join('\n\n');
+  const holds = [...document.querySelectorAll('#animation-list input')];
+  if (!animation.length || holds.some(input => !input.validity.valid)) return '';
+  return animationCode({ name: $('#animation-name').value.trim() || 'Current animation', steps: resolveSteps(animation) });
+};
+animationExchange.previewItems = text => {
+  const imported = parseAnimationText(text).map(item => ({
+    name: item.name,
+    steps: item.steps.map(step => {
+      const pose = matchPose(step);
+      if (!pose) throw new Error(`Save or import the pose “${step.name}” before importing this animation.`);
+      return { ...pose, poseId: pose.id, hold: step.hold };
+    })
+  }));
+  const signature = item => JSON.stringify([item.name, item.steps.map(step => [step.poseId, step.hold])]);
+  return previewImport(imported, savedAnimations, signature);
+};
+animationExchange.saveItems = additions => {
+  const linked = additions.map(item => ({
+    name: item.name,
+    steps: item.steps.map(({ poseId, hold }) => ({ poseId, hold }))
+  }));
+  const next = [...savedAnimations, ...linked];
+  if (!persistAnimations(next)) return false;
+  savedAnimations = next;
+  renderSavedAnimations();
+  return true;
+};
+
 function renderPoses() {
   $('#pose-count').textContent = poses.length;
+  poseExchange.requestUpdate();
+  animationExchange.requestUpdate();
   if (!poses.length) { $('#pose-list').innerHTML = '<div class="empty">No saved poses yet. Your first one starts here.</div>'; return; }
   $('#pose-list').replaceChildren(...poses.map((p, i) => {
     const row = document.createElement('div'); row.className = 'saved-pose';
     const load = document.createElement('button'); load.className = 'load'; load.textContent = p.name;
     const values = document.createElement('small'); values.textContent = p.deg.map(v => angle(v)).join('  '); load.append(values);
     load.addEventListener('click', () => { p.deg.forEach((v, j) => updateDraft(j, v)); notice(`Loaded ${p.name}`); });
-    const cp = document.createElement('button'); cp.className = 'mini'; cp.textContent = 'Copy'; cp.addEventListener('click', () => copy(poseCode(p)));
-    const del = document.createElement('button'); del.className = 'mini'; del.textContent = '×'; del.setAttribute('aria-label', `Delete ${p.name}`); del.addEventListener('click', () => { poses.splice(i, 1); persist(); renderPoses(); });
+    const del = document.createElement('button');
+    del.className = 'mini';
+    del.textContent = '×';
+    del.setAttribute('aria-label', `Delete ${p.name}`);
+    del.addEventListener('click', () => {
+      if (poseInUse(p.id)) {
+        notice(`“${p.name}” is used in an animation. Remove its animation steps before deleting it.`);
+        return;
+      }
+      const next = poses.filter((_, index) => index !== i);
+      if (!persist(next)) return;
+      poses = next;
+      renderPoses();
+    });
     const add = document.createElement('button');
     add.className = 'mini add-to-animation';
     add.textContent = 'Add';
     add.disabled = animationTimer !== null || Boolean(robotPlayback);
     add.setAttribute('aria-label', `Add ${p.name} to animation`);
-    add.addEventListener('click', () => { animation.push({ ...p, hold: 1 }); renderAnimation(); });
-    row.append(load, add, cp, del); return row;
+    add.addEventListener('click', () => { animation.push({ poseId: p.id, hold: 1 }); renderAnimation(); notice(`Added ${p.name} to animation`); });
+    row.append(load, add, del); return row;
   }));
 }
-$('#save-pose').addEventListener('click', () => { const name = $('#pose-name').value.trim() || `Pose ${poses.length + 1}`; poses.push({ name, deg: draft.slice() }); $('#pose-name').value = ''; persist(); renderPoses(); notice(`Saved ${name}`); });
-$('#copy-current').addEventListener('click', () => copy(`{${draft.map(v => round(v)).join(', ')}}`));
-$('#copy-all').addEventListener('click', () => copy('// L hip roll, hip, knee, ankle; R hip roll, hip, knee, ankle\n' + poses.map(poseCode).join('\n')));
+function resetPoseSave() {
+  pendingPoseSave = null;
+  const button = $('#save-pose');
+  button.textContent = 'Save pose';
+  button.classList.replace('danger', 'secondary');
+  $('#pose-save-status').hidden = true;
+}
+
+$('#pose-name').addEventListener('input', resetPoseSave);
+$('#pose-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('#pose-name');
+  const name = input.value.trim() || `Pose ${poses.length + 1}`;
+  const existing = input.value.trim() ? poses.findLast(pose => pose.name === name) : undefined;
+  const pose = { name, deg: draft.slice() };
+  if (existing && (pendingPoseSave?.existing !== existing ||
+      pendingPoseSave.deg.some((value, index) => value !== pose.deg[index]))) {
+    pendingPoseSave = { existing, deg: pose.deg };
+    const button = $('#save-pose');
+    button.classList.replace('secondary', 'danger');
+    button.textContent = 'Replace pose';
+    const status = $('#pose-save-status');
+    status.textContent = `“${name}” already exists. Click Replace pose to overwrite it.`;
+    status.hidden = false;
+    return;
+  }
+  const next = existing
+    ? poses.map(saved => saved === existing ? { ...pose, id: existing.id } : saved)
+    : [...poses, makePose(pose)];
+  if (!persist(next)) return;
+  poses = next;
+  input.value = '';
+  resetPoseSave();
+  renderPoses();
+  notice(`${existing ? 'Replaced' : 'Saved'} ${name}`);
+});
 $('#reset-sim').addEventListener('click', () => { if (!sim.model) return; stopAnimation(); sim.reset(); notice('Simulation reset; draft unchanged'); });
 $('#reset-camera').addEventListener('click', () => sim.resetCamera());
 $('#supported').addEventListener('change', event => { if (!sim.model) { event.target.checked = false; return; } try { sim.loadScene(event.target.checked); $('#mode-label').textContent = event.target.checked ? 'ON STAND' : 'ON FLOOR'; } catch (error) { notice(`Could not switch model: ${error.message}`); } });

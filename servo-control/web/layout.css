@@ -6,16 +6,44 @@
   height: calc(100dvh - 72px);
   padding: 8px;
   gap: 8px;
-  grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);
+  grid-template-columns: minmax(290px, 330px) minmax(0, 1fr) minmax(310px, 370px);
+  grid-template-areas: "editor simulation poses";
   align-items: stretch;
 }
 .panel { border-radius: 6px; box-shadow: none; border-color: #ddd; }
-.view-panel { display: flex; flex-direction: column; overflow: auto; }
+.view-panel { grid-area: simulation; display: flex; flex-direction: column; overflow: auto; }
 .view-head, .view-footer, .torque-panel { padding: 8px 12px; }
+.view-footer { flex-wrap: wrap; gap: 8px; }
 .view-head h1, .section-title h2 { font: 650 16px system-ui; letter-spacing: 0; }
 .sim-status, .badge { padding: 3px 6px; border-radius: 3px; }
 .viewport { flex: 1 0 220px; height: auto; }
-.control-panel { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
+.control-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.controls-left { grid-area: editor; overflow: auto; }
+.controls-left section { flex-shrink: 0; }
+.controls-right { grid-area: poses; }
+biped-simulation, biped-pose-editor, biped-robot-controls, biped-pose-library, biped-animation, biped-pose-exchange, biped-animation-exchange { display: contents; }
+#saved-poses-panel, #animation-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+#saved-poses-panel > :not(.pose-library-scroll), #animation-panel > :not(.animation-lists) { flex-shrink: 0; }
+.pose-library-scroll, .animation-lists { overflow: auto; min-height: 0; }
+#animation-list:empty, #saved-animations:empty { display: none; }
+.pose-exchange-label { display: block; margin: 8px 0 4px; font-size: 12px; font-weight: 700; color: #5d7865; }
+.pose-exchange textarea, .pose-exchange select {
+  display: block;
+  width: 100%;
+  margin-bottom: 5px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f9fbf8;
+  color: var(--ink);
+  font-size: 12px;
+}
+.pose-exchange textarea { resize: vertical; font-family: ui-monospace, monospace; }
+.pose-exchange :is(textarea, select):focus-visible { outline: 3px solid #8bbf79; outline-offset: -1px; }
+.exchange-error { color: #b34e3c; }
+.exchange-status { margin: 4px 0; }
+.exchange-status:empty { margin: 0; }
+.exchange-preview { padding-left: 18px; color: #5d7865; overflow-wrap: anywhere; }
 .editor, .robot-panel, .poses-panel { padding: 9px 12px; }
 .segmented, .joint-list, .save-row, .editor-bottom, .speed-row { margin-top: 7px; }
 .segmented button, .joint-select, .button { padding: 5px 8px; border-radius: 4px; }
@@ -23,7 +51,7 @@
 .joint-details, .quick-adjust { padding-top: 6px; }
 .nudger { padding: 3px; border-radius: 4px; }
 .nudger button { height: 30px; }
-.quick-adjust { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-adjust { display: grid; grid-template-columns: auto auto; gap: 4px; }
 .quick-row { grid-template-columns: 1fr auto auto; gap: 3px; margin: 0; }
 .quick-row button { padding: 4px; }
 .quick-row span { white-space: nowrap; }
@@ -34,17 +62,25 @@
 #animation-list li { padding: 2px 0; font-size: 12px; overflow-wrap: anywhere; }
 #animation-list .speed-row { display: inline-flex; margin: 0 0 0 8px; }
 #animation-list button { margin-left: 8px; }
-.animation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.animation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
 .animation-actions .speed-row { margin: 0; }
 .empty { padding: 3px 0; }
 footer { max-width: none; height: 24px; padding: 2px 12px; }
-@media (max-width: 640px) {
-  .workspace { height: auto; }
-  .topbar { height: auto; min-height: 48px; }
-  .viewport { flex: none; height: 40dvh; min-height: 220px; }
-  .control-panel { overflow: visible; }
-  footer { height: auto; }
+@media (max-width: 1000px) {
+  .workspace {
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "simulation simulation" "editor poses";
+  }
+  .viewport { flex: none; height: 42dvh; min-height: 220px; }
+  .pose-library-scroll, .animation-lists { max-height: 45dvh; }
 }
-@media (min-width: 641px) and (max-width: 760px) {
-  .workspace { display: grid; }
+@media (max-width: 640px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "simulation" "editor" "poses";
+  }
+  .topbar { height: auto; min-height: 48px; }
+  footer { height: auto; }
 }

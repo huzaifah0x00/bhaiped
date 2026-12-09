@@ -1,0 +1,303 @@
+import { html, LitElement } from "lit";
+import "./pose-exchange.js";
+
+// Light DOM shares the workspace CSS and gives the simulator and robot controllers
+// access to the controls they bind to.
+class WorkspacePanel extends LitElement {
+  createRenderRoot() {
+    return this;
+  }
+}
+
+class SimulationPanel extends WorkspacePanel {
+  render() {
+    return html`
+      <section class="view-panel panel">
+        <div class="view-head">
+          <div>
+            <h1>Simulation</h1>
+          </div>
+          <span id="sim-status" class="sim-status">
+            <i></i> Loading simulation
+          </span>
+        </div>
+        <div class="viewport" id="viewport">
+          <div class="viewport-label">
+            <span class="corner-icon">✳</span> MUJOCO PHYSICS
+            <span class="label-divider">/</span> <span id="mode-label">ON FLOOR</span>
+          </div>
+          <div id="view-error" class="view-error" hidden></div>
+          <div class="view-hint">
+            Drag to orbit <span>·</span> Scroll to zoom
+          </div>
+          <div class="view-actions">
+            <button
+              id="reset-sim"
+              class="icon-button"
+              title="Reset simulation"
+              aria-label="Reset simulation"
+            >
+              ↺
+            </button>
+            <button
+              id="reset-camera"
+              class="icon-button"
+              title="Reset camera"
+              aria-label="Reset camera"
+            >
+              ⌂
+            </button>
+          </div>
+        </div>
+        <div class="view-footer">
+          <div class="legend">
+            <span class="legend-dot"></span> Center of mass
+            <span class="legend-tip">Estimated</span>
+          </div>
+          <div class="load-legend" aria-label="Servo load: green low, amber high, red at limit">
+            <span>Servo load</span>
+            <i></i>
+            <i></i>
+            <i></i>
+          </div>
+          <div class="view-options">
+            <label class="toggle-label" title="Fix the pelvis above the floor">
+              <input id="supported" type="checkbox">
+              <span class="toggle"></span> On stand
+            </label>
+            <label class="toggle-label">
+              <input id="torque-toggle" type="checkbox">
+              <span class="toggle"></span> Show torque
+            </label>
+          </div>
+        </div>
+        <div id="torque-panel" class="torque-panel" hidden>
+          <div class="section-title">
+            <div>
+              <h3>Servo torque</h3>
+            </div>
+            <span class="legend-scale">
+              <i></i> Low <i></i> High <i></i> Limit
+            </span>
+          </div>
+          <div id="torque-grid" class="torque-grid"></div>
+          <p class="microcopy">
+            Estimated from the model. Red shows requested torque at or above the model’s limit.
+          </p>
+        </div>
+      </section>
+    `;
+  }
+}
+customElements.define("biped-simulation", SimulationPanel);
+
+class PoseEditor extends WorkspacePanel {
+  render() {
+    return html`
+      <section class="panel editor" id="editor-panel">
+        <div class="section-title">
+          <div>
+            <h2>Pose editor</h2>
+          </div>
+          <button id="reset-pose" class="text-button">
+            Reset pose
+          </button>
+        </div>
+        <div class="segmented" id="leg-picker">
+          <button data-leg="left" class="selected">
+            Left leg
+          </button>
+          <button data-leg="right">Right leg</button>
+          <button data-leg="both">Both legs</button>
+        </div>
+        <div class="joint-list" id="joint-list"></div>
+        <div class="nudger">
+          <button data-step="-5" title="Decrease 5 degrees">
+            −5°
+          </button>
+          <button data-step="-1" title="Decrease 1 degree">
+            −1°
+          </button>
+          <div>
+            <span id="selected-joint">LEFT HIP ROLL</span>
+            <strong id="selected-value">0°</strong>
+          </div>
+          <button data-step="1" title="Increase 1 degree">
+            +1°
+          </button>
+          <button data-step="5" title="Increase 5 degrees">
+            +5°
+          </button>
+        </div>
+        <div class="editor-bottom">
+          <label class="toggle-label">
+            <input id="mirror" type="checkbox" checked>
+            <span class="toggle"></span> Mirror when both selected
+          </label>
+          <span class="microcopy">↑ ↓ nudge · Shift = 5°</span>
+        </div>
+        <div class="quick-adjust">
+          <div class="quick-row">
+            <span>Crouch</span>
+            <button data-group="crouch" data-direction="-1">
+              Less
+            </button>
+            <button data-group="crouch" data-direction="1">
+              More
+            </button>
+          </div>
+          <div class="quick-row">
+            <span>Weight shift</span>
+            <button data-group="shift" data-direction="1">
+              Left
+            </button>
+            <button data-group="shift" data-direction="-1">
+              Right
+            </button>
+          </div>
+        </div>
+        <details class="joint-details">
+          <summary>
+            All joint values <span>EDIT INDIVIDUALLY</span>
+          </summary>
+          <div class="joint-table-head">
+            <span>JOINT</span>
+            <span>LEFT</span>
+            <span>RIGHT</span>
+          </div>
+          <div id="joint-inputs"></div>
+        </details>
+      </section>
+    `;
+  }
+}
+customElements.define("biped-pose-editor", PoseEditor);
+
+class RobotControls extends WorkspacePanel {
+  render() {
+    return html`
+      <section class="panel robot-panel">
+        <div class="section-title">
+          <div>
+            <h2>Robot control</h2>
+          </div>
+          <span id="control-badge" class="badge">
+            SIM ONLY
+          </span>
+        </div>
+
+        <div class="live-row">
+          <div>
+            <strong>Live control</strong>
+            <small id="live-help">Off · simulation only</small>
+          </div>
+          <label class="toggle-label">
+            <input id="live-control" type="checkbox" disabled aria-label="Live robot control">
+            <span class="toggle large"></span>
+          </label>
+        </div>
+        <div class="robot-actions">
+          <button id="apply" class="button primary" disabled>
+            Apply current pose
+          </button>
+          <button id="read-pose" class="button secondary" disabled>
+            Read robot targets
+          </button>
+        </div>
+        <label class="speed-row">
+          Robot speed
+          <input id="speed" type="number" min="1" max="1000" step="1" value="10">
+          <span>°/s</span>
+        </label>
+        <p class="microcopy">
+          Robot values are commanded targets, not measured joint positions. Applying a pose enables
+          the eight servos.
+        </p>
+        <details class="joint-details">
+          <summary>
+            Individual servo power <span>ADVANCED</span>
+          </summary>
+          <div id="power-list" class="power-list"></div>
+        </details>
+      </section>
+    `;
+  }
+}
+customElements.define("biped-robot-controls", RobotControls);
+
+class PoseLibrary extends WorkspacePanel {
+  render() {
+    return html`
+      <section class="panel poses-panel" id="saved-poses-panel">
+        <div class="section-title">
+          <h2>
+            Saved poses
+            <span id="pose-count" class="count">
+              0
+            </span>
+          </h2>
+        </div>
+        <form class="save-row" id="pose-form">
+          <input id="pose-name" maxLength="60" placeholder="Name this pose" aria-label="Pose name">
+          <button id="save-pose" class="button secondary">
+            Save pose
+          </button>
+        </form>
+        <p id="pose-save-status" class="microcopy exchange-error" role="status" hidden></p>
+        <div class="pose-library-scroll">
+          <biped-pose-exchange></biped-pose-exchange>
+          <div id="pose-list" class="pose-list" tabIndex="0" aria-label="Saved poses"></div>
+        </div>
+      </section>
+    `;
+  }
+}
+customElements.define("biped-pose-library", PoseLibrary);
+
+class AnimationPanel extends WorkspacePanel {
+  render() {
+    return html`
+      <section class="panel poses-panel" id="animation-panel">
+        <div class="section-title">
+          <h2>Animation</h2>
+        </div>
+        <div class="animation-actions">
+          <button id="play-animation" class="button secondary" disabled>
+            Play in simulation
+          </button>
+          <button id="play-robot-animation" class="button secondary" disabled>
+            Play on robot
+          </button>
+          <label class="toggle-label">
+            <input id="loop-animation" type="checkbox">
+            <span class="toggle"></span> Loop
+          </label>
+        </div>
+        <p id="animation-status" class="microcopy" role="status" hidden></p>
+        <div class="save-row">
+          <input
+            id="animation-name"
+            maxLength="60"
+            placeholder="Name this animation"
+            aria-label="Animation name">
+          <button id="save-animation" class="button secondary" disabled>
+            Save animation
+          </button>
+        </div>
+        <div
+          class="animation-lists"
+          tabIndex="0"
+          aria-label="Animation steps and saved animations"
+        >
+          <biped-animation-exchange></biped-animation-exchange>
+          <p id="empty-animation" class="microcopy">
+            Use Add on saved poses to build an animation.
+          </p>
+          <ol id="animation-list" class="pose-list"></ol>
+          <div id="saved-animations" class="pose-list" aria-label="Saved animations"></div>
+        </div>
+      </section>
+    `;
+  }
+}
+customElements.define("biped-animation", AnimationPanel);

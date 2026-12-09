@@ -69,7 +69,6 @@ def settle(m, d, seconds=SETTLE):
     for i in range(m.nu):
         d.qpos[m.jnt_qposadr[m.actuator_trnid[i, 0]]] = d.ctrl[i]
     mujoco.mj_forward(m, d)
-    # put the lowest corner of the sole boxes just above the floor
     z = min(d.geom_xpos[g][2] - np.abs(d.geom_xmat[g].reshape(3, 3)[2]) @ m.geom_size[g]
             for g in (m.geom(f"{l}_sole").id for l in LEGS))
     d.qpos[2] -= z - 0.0005
@@ -203,7 +202,6 @@ def diagnostics(m, d, scene, show_mass=True, show_torque=True, show_arcs=True, *
                 color = torque_color(usage)
                 j = m.actuator_trnid[a, 0]
                 center, axis = d.xanchor[j], d.xaxis[j]
-                # The arrow direction and length show the signed applied torque.
                 if abs(torque) / limit > 0.005:
                     ref = np.eye(3)[np.argmin(abs(axis))]
                     u = np.cross(axis, ref)
@@ -325,7 +323,7 @@ def live(*, demo_pose=None, manual=False, hanging=False):
     threads = set(threading.enumerate())
     try:
         with mujoco.viewer.launch_passive(m, d, key_callback=keys.put, show_left_ui=False, show_right_ui=False) as v:
-            threads = set(threading.enumerate()) - threads  # the viewer's render thread
+            threads = set(threading.enumerate()) - threads
             transparent_flag = mujoco.mjtVisFlag.mjVIS_TRANSPARENT
             with v.lock():
                 transparency = v.opt.flags[transparent_flag]

@@ -14,20 +14,16 @@ import FreeCAD as App, Import, Mesh, MeshPart
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VERSION = os.environ.get("BP_VERSION", "v6")
-# Versions whose STEP name doesn't start with "bp <version>"
 STEP_FILES = {"v6-ankle-roll-v2": "bp v6 - ankle - roll - mg996r v2.step",
               "v6-ankle-roll-v3": "bp v6 - ankle - roll - mg996r v3.step"}
 (STEP,) = ([os.path.join(ROOT, "..", "cad", STEP_FILES[VERSION])] if VERSION in STEP_FILES
            else glob.glob(os.path.join(ROOT, "..", "cad", f"bp {VERSION}*.step")))
 OUT = os.path.join(ROOT, VERSION, "parts")
-# Replace a part with the X-mirror of another (name -> source name). v5: the right hip-roll mount still has the
-# old tight servo pocket (23.0 mm vs 23.8 mm on the left, which passed the v4 fit test), so print the mirror of the left.
-# v6: the right rear support ("Alligner") is stale in CAD: it lacks the 13.6 x 2.3 mm slot the left one has
-# (the left is what was exported for printing), so print the mirror of the left.
+# Mirror the left part where the right CAD part has a tight servo pocket (v5) or lacks the support slot (v6).
 MIRROR_FROM = {"v5": {"R_hiproll_servo_mount": "L_hiproll_servo_mount"},
                "v6": {"R_hiproll_rear_support": "L_hiproll_rear_support"}}.get(VERSION, {})
 
-# Fusion label -> (print name, qty note). Left = -X side in CAD (the non-mirrored original).
+# Fusion label to print name. Left is the −X side in CAD.
 NAMES_V5 = {
     "COMPOUND":    "base_plate",
     "COMPOUND001": "L_hiproll_servo_mount", "COMPOUND003": "R_hiproll_servo_mount",
@@ -41,7 +37,6 @@ NAMES_V5 = {
     "Foot001":     "L_foot_outer_bracket", "Foot(Mirror)001": "R_foot_outer_bracket",
     "Foot002":     "L_foot_sole",       "Foot(Mirror)002": "R_foot_sole",
 }
-# v6 (MG996R hip-roll servos): one servo holder for both hip-roll servos replaces the two servo mounts.
 NAMES_V6 = {
     "COMPOUND":    "hiproll_servo_holder",
     "COMPOUND003": "base_plate",
@@ -55,8 +50,6 @@ NAMES_V6 = {
     "Foot001":     "L_foot_outer_bracket", "Foot(Mirror) (1)001": "R_foot_outer_bracket",
     "Foot002":     "L_foot_sole",       "Foot(Mirror) (1)002": "R_foot_sole",
 }
-# v6 ankle roll v2: the MG996R moves from hip roll to ankle roll. Hip roll is back to MG90S with one mount per side.
-# The shank side now houses the MG996R (26.5 x 100 x 38.3 mm); the foot is one body (sole included).
 NAMES_V6_AR2 = {
     "COMPOUND":    "base_plate",
     "COMPOUND001": "L_hiproll_servo_mount",  "COMPOUND003": "R_hiproll_servo_mount",
@@ -69,23 +62,15 @@ NAMES_V6_AR2 = {
     "Foot":        "L_foot",            "Foot(Mirror)": "R_foot",
 }
 NAMES = {"v5": NAMES_V5, "v6": NAMES_V6, "v6-ankle-roll-v2": NAMES_V6_AR2,
-         "v6-ankle-roll-v3": NAMES_V6_AR2}[VERSION]  # v3: same labels; shank sides 2.2 mm deeper, feet changed
+         "v6-ankle-roll-v3": NAMES_V6_AR2}[VERSION]
 NOT_PRINTED = {"Component39": "electronics placeholder (sim only)"} if VERSION == "v5" else {} if VERSION != "v6" else {
-    # v6: a loose 3.3 x 1.1 x 10 mm sliver (26 mm3) in the left servo-ear screw notch of the holder. It touches the holder
-    # only along two edges and has no mirror twin: a leftover of a cut. It is in "Servo Holder.stl" from the chat; not printed here.
     "COMPOUND001": "stray sliver in the servo holder's left screw notch (CAD leftover)"}
-# Chosen after slicing every candidate in Orca (support grams, time) and checking load paths.
-# Hip casing: lie on its outer face so layers run along the roll axis. Hip-roll torque twists the casing
-# about that axis; standing it up would put that shear across layer lines. Same support (1.1 g) either way.
-# Foot sole: flat on its floor face (the overhang heuristic tilted it 45 deg because of the rim).
+# Orient hip casings to carry roll torque along the layers. Print soles flat on their floor faces.
 OVERRIDE = {
     "L_hip_casing": App.Vector(-1, 0, 0), "R_hip_casing": App.Vector(1, 0, 0),
     "L_foot_sole": App.Vector(0, 1, 0),   "R_foot_sole": App.Vector(0, 1, 0),
 }
-# v6 ankle roll v2 shank side (MG996R housing + knee arm): lie it flat, servo opening down. The auto pick stood it up
-# (100 mm tall on 520 mm2), with layers across the knee arm, which then breaks under bending at the knee. Flat, the layers run
-# along the arm and the ankle-roll torque is in the layer plane. No supports: the pocket roof is a 21 mm bridge, plus a 3 mm ledge
-# under the 16 mm disc on top. (Sliced: flat 78 min, standing 95 min; side-down needs support under the arm.)
+# Print ankle-roll shanks servo-side down so the layers run along the knee arm.
 if VERSION.startswith("v6-ankle-roll"):
     OVERRIDE.update({"L_shank_side": App.Vector(0, 0, -1), "R_shank_side": App.Vector(0, 0, -1)})
 CAND_DIR = os.environ.get("CAND_DIR")  # if set: also write every candidate orientation here, for slicer scoring

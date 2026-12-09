@@ -69,7 +69,6 @@ def solve(seed, target_com_y, foot_xyz, *, torque_limit=None):
     result = least_squares(residual, seed, bounds=(lower, upper), max_nfev=500, xtol=1e-11, ftol=1e-11, gtol=1e-11)
     return result.x
 
-# Shift over the left sole with both feet down; then lift and swing the right foot.
 q0 = np.radians([0, -2.49, -13.62, 0] * 2)
 _, p0, _ = pose(q0)
 q1 = solve(q0, 0.0, p0)
@@ -118,7 +117,6 @@ for label, q in [('lift', q2), ('forward', q3)]:
     margin = left_sole_half_width - abs(nominal[0])
     print(f'{label} first-order +/-3 deg all joints: nominal lateral margin {margin*1000:.1f} mm, estimated CoM error bound {uncertainty[0]*1000:.1f} mm; nominal sole clearance {nominal[1]*1000:.1f} mm, estimated clearance error bound {uncertainty[1]*1000:.1f} mm', flush=True)
 
-# Start straight, move through the firmware standing pose, then the calculated crouch.
 d = mujoco.MjData(m)
 straight = np.zeros(m.nu)
 standing = q0

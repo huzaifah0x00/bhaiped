@@ -77,7 +77,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function status(text, cls = '') { link.textContent = text; link.className = cls; }
 
-// ---- serial link ----
 let port = null, writer = null, synced = false;
 const enc = new TextEncoder();
 // Latest-wins: one pending command per key, so dragging never queues stale positions.
@@ -161,7 +160,6 @@ async function connect() {
 $('#connect').addEventListener('click', () => { if (!port) connect(); });
 if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => lost());
 
-// ---- UI ----
 function render() {
   const line = (s) => `    ${(sign(s.deg - NOMINAL) + ',').padEnd(11)} // ${String(s.ch).padEnd(2)} ${s.id}`;
   $('#out').textContent =

@@ -25,8 +25,7 @@ ALL_PLATES = {  # plate name -> parts (print/<v>/parts/stl/<part>.stl); Orca arr
                          "R_foot_outer_bracket", "R_foot_sole", "R_hiproll_rear_support"],
         "05 base":      ["base_plate"],
     },
-    # v5: the v4 left hip casing (printed in the v4 fit test, fits) is reused: v5 only widened its horn-screw
-    # holes. The soles are on their own plate (they were taken off the left-leg plate in Orca on 2026-11-22).
+    # The v5 assembly reuses the v4 left hip casing.
     "v5": {
         "01 left leg":  ["L_" + p for p in LEG],
         "02 right leg": ["R_hip_casing"] + ["R_" + p for p in LEG],
@@ -43,55 +42,33 @@ ALL_PLATES = {  # plate name -> parts (print/<v>/parts/stl/<part>.stl); Orca arr
         "04 base":       ["base_plate"],
         "05 leg sides (0.3 mm change)": ["L_thigh_side", "R_thigh_side", "L_shank_side", "R_shank_side"],
     },
-    # v6 ankle roll v2 (MG996R on the ankle-roll joints, MG90S on hip roll): every printed part changed, so the whole robot.
-    # The foot is one PLA body now (no separate TPU sole).
     "v6-ankle-roll-v2": {
-        # 01 = unattended overnight run: parts whose features were all printed fine before (pocket bridges <= 13 mm,
-        # horizontal holes, flat plates with brim). 02 = watched: the shank sides (21 mm bridge over the MG996R pocket + a 3 mm
-        # ledge, first print in this orientation). All 17 parts don't fit one 220 x 220 bed with 5 mm brims anyway.
+        # Print the shanks separately to monitor the 21 mm servo-pocket bridges.
         "01 overnight": ["base_plate", "L_foot", "R_foot", "L_hiproll_servo_mount", "R_hiproll_servo_mount",
                          "L_hiproll_rear_support", "R_hiproll_rear_support", "L_hip_casing", "R_hip_casing",
                          "L_thigh_side", "R_thigh_side", "L_thigh_yoke", "R_thigh_yoke", "L_shank_yoke", "R_shank_yoke"],
         "02 shanks MG996R (watch)": ["L_shank_side", "R_shank_side"],
     },
-    # v3: shank sides 2.2 mm deeper, feet changed; the rest is identical to v2.
     "v6-ankle-roll-v3": {
-        # 01 = unattended overnight run: parts whose features were all printed fine before (pocket bridges <= 13 mm,
-        # horizontal holes, flat plates with brim). 02 = watched: the shank sides (21 mm bridge over the MG996R pocket + a 3 mm
-        # ledge, first print in this orientation). All 17 parts don't fit one 220 x 220 bed with 5 mm brims anyway.
         "01 overnight": ["base_plate", "L_foot", "R_foot", "L_hiproll_servo_mount", "R_hiproll_servo_mount",
                          "L_hiproll_rear_support", "R_hiproll_rear_support", "L_hip_casing", "R_hip_casing",
                          "L_thigh_side", "R_thigh_side", "L_thigh_yoke", "R_thigh_yoke", "L_shank_yoke", "R_shank_yoke"],
         "02 shanks MG996R (watch)": ["L_shank_side", "R_shank_side"],
     },
 }
-# Plates printed in TPU (filament 2), one object at a time: plate name -> True
 TPU_PLATES = {"v6": ["03 soles TPU"]}.get(VERSION, [])
 PLATES = ALL_PLATES[VERSION]
-# Per-object tree supports (supports are off in the process). Feet (ankle roll v2/v3): in each ankle ear the top block
-# cantilevers 10-14 mm sideways over a ~7.5 mm slot, flat underneath, held by a pillar on one side only.
-# Set in the 3mf after arranging: Orca's arrange fails (-21) on any plate that has an object with supports on.
-# normal + snug = columns only right under the overhang (they stand on the ear's lower half, inside the slot).
+# Add snug supports under the ankle-ear overhangs after arranging because Orca cannot arrange these plates with supports enabled.
 SUPPORTED = {"enable_support": "1", "support_type": "normal(auto)", "support_style": "snug"}
 SUPPORT_PARTS = ["L_foot", "R_foot"] if VERSION.startswith("v6-ankle-roll") else []
-# Filament file in orca/settings (default: the PLA one) and process changes, per version.
 FILAMENT = {"v6-ankle-roll-v3": "petg_filament.json"}.get(VERSION, "filament.json")
 PROCESS_OVERRIDES = {
-    # PETG (the process is tuned for PLA; these are the values PETG can't take as they are). The same three values are the
-    # Orca process preset "0.20mm Bhai-ped PETG @Creality Ender3V3SE 0.4" (2026-11-30).
-    # initial_layer_infill_speed: the first-layer fill ran at 80 mm/s (walls and brim at 30). PETG doesn't bond to the bed that
-    #   fast: on 2026-11-29 the fill tore up and balled on the nozzle while the 30 mm/s outline was fine. 30 like the walls.
-    # bridge_speed: 13 mm (hip casing, thigh side) and 21 mm (shank side) bridges over servo pockets; PETG sags more than PLA
-    #   when bridged fast, so 30 mm/s (the process has 100).
-    # support_top_z_distance (feet only): PETG welds to its supports, so one full layer of gap instead of 0.15 mm.
+    # Slower PETG fill and bridges improve first-layer adhesion and reduce pocket sag.
+    # A full layer of support clearance keeps the foot supports removable.
     "v6-ankle-roll-v3": {"initial_layer_infill_speed": "30", "bridge_speed": "30", "support_top_z_distance": "0.2"},
 }.get(VERSION, {})
 FILAMENT_OVERRIDES = {
-    # On top of the Orca PETG preset (which says it is uncalibrated). Both values were also saved into that preset on 2026-11-30.
-    # filament_max_volumetric_speed: at the preset's 8 mm3/s the solid and sparse infill ran exactly at the limit and the inner
-    #   walls at 7.0, with nothing measured to show the hotend melts that much PETG at 240 C. 6 leaves a margin; costs ~40 min.
-    # slow_down_layer_time: above 26 mm only the feet's ankle ears print (4 small islands, with 4 mm pillars at 28-35 mm), and
-    #   layers took 8 s there. PETG stays soft longer than PLA, so 15 s per layer.
+    # Leave hotend flow headroom and give the small ankle-ear layers more time to cool.
     "v6-ankle-roll-v3": {"filament_max_volumetric_speed": ["6"], "slow_down_layer_time": ["15"]},
 }.get(VERSION, {})
 

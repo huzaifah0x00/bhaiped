@@ -86,7 +86,7 @@ def read_stdin():
         if len(p) == 3 and p[0] == "S":
             angles[p[1]] = float(p[2])
         else:
-            print(line, end="")  # pass Serial output through
+            print(line, end="")
 
 
 fig = plt.figure()
@@ -115,7 +115,7 @@ def update(_=None):
     if HANG:
         for name, (leg, _) in s.items():
             pts, line = trails[name]
-            pts.append(leg[3])  # ankle
+            pts.append(leg[3])
             line.set_data_3d(*np.array(pts).T)
         ax.set_title("hanging: ankle trails dotted")
         return

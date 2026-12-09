@@ -2,7 +2,6 @@
 """Visibly test returning each swing foot before mirroring the step.
 
 Run: uv run --no-project --with mujoco==4.0.1 --with numpy python sim/alternate_experiment.py
-The timings and targets match main.cpp. This does not send commands to hardware.
 """
 import threading
 import time
@@ -13,7 +12,7 @@ import numpy as np
 
 import physics
 
-# Firmware joint angles, ordered L then R (hip roll, hip pitch, knee, ankle).
+# Firmware joint order: left then right (hip roll, hip pitch, knee, ankle roll).
 stand = np.array([0, -2.49, -13.62, 0, 0, 2.49, 13.62, 0])
 shift = np.array([23.62, 2.80, -17.41, -24.40, 23.43, 4.82, 9.76, -24.18])
 lift = np.array([12.11, -33.89, -18.52, -23.27, 23.70, 43.83, 14.02, -28.11])

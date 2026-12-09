@@ -11,7 +11,6 @@ const uint8_t LEFT_KNEE = 2;
 const uint8_t LEFT_HIP = 1;
 const uint8_t LEFT_HIP_ROLL = 0;
 
-// 4-7 are unused for some reason.
 const uint8_t RIGHT_ANKLE = 11;
 const uint8_t RIGHT_KNEE = 10;
 const uint8_t RIGHT_HIP = 9;
@@ -19,9 +18,7 @@ const uint8_t RIGHT_HIP_ROLL = 8;
 
 float currentAngle[16]; // last commanded angle per channel (before offset)
 
-// One entry per PCA9685 channel (0–15), in degrees. Positive or negative.
-// Re-tuned 2026-12-01 for the ankle-roll build; same set as servo-control/src/main.cpp.
-// LEFT_ANKLE and RIGHT_ANKLE are now ankle ROLL (there is no ankle pitch).
+// Calibration offsets in degrees, indexed by PCA9685 channel.
 const float ZERO_OFFSETS[16] = {
     -6,         // 0  LEFT_HIP_ROLL
     10,         // 1  LEFT_HIP
@@ -75,7 +72,6 @@ struct Pose
   float rightHipRoll, rightHip, rightKnee, rightAnkle;
 };
 
-// Moves every joint to the pose together: all start now and all arrive after durationMs.
 void setPose(const Pose &p, int durationMs = 1500)
 {
   const uint8_t ch[8] = {LEFT_HIP_ROLL, LEFT_HIP, LEFT_KNEE, LEFT_ANKLE,
@@ -101,7 +97,6 @@ void setPose(const Pose &p, int durationMs = 1500)
   }
 }
 
-// MuJoCo low-load pose: straight knees, top plate tipped 30 degrees toward the toes.
 const Pose STANDING_POSE = {
     0, -30, 0, 0,  // left:  hip roll, hip, knee, ankle
     0, 30, 0, 0    // right: hip roll, hip, knee, ankle
@@ -133,6 +128,5 @@ void setup()
 
 void loop()
 {
-  // Hand the servos to the BLE controller. This never returns.
   servoControl(pca, ZERO_OFFSETS, currentAngle);
 }

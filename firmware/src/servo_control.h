@@ -1,15 +1,6 @@
 // BLE joint control for servo-control/index.html (Web Bluetooth).
 //
-// Call servoControl() when your own code is done. It takes the servos over and
-// never returns:
-//
-//   #include "servo_control.h"
-//   ...
-//   servoControl(pca, ZERO_OFFSETS, currentAngle);
-//
-// Nothing moves at the handover. Channels that are sending pulses stay on and
-// hold the angle they were left at, so the page opens on the pose your code
-// ended in; channels that were never driven stay off.
+// Takes over without changing servo outputs and runs until reset.
 //
 // The page works in JOINT angles, degrees from the calibrated straight pose
 // (0 = straight), which is setAngle's angle - 90. Moves are rate-limited to the

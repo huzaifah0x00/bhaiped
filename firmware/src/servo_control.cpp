@@ -195,7 +195,6 @@ void startWireless()
 }
 #endif
 
-// Step every moving joint toward its target, at most speedDps.
 void tick()
 {
 #ifdef ARDUINO_ARCH_ESP32
@@ -220,12 +219,10 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
   zero = zeroOffsets;
   pinMode(LED_PIN, OUTPUT);
 
-  // Take the servos over as they are, without moving anything.
   for (uint8_t ch = 0; ch < NUM_CH; ch++)
   {
     // On = the chip is sending pulses on this channel. Bit 12 of its OFF count means "fully off".
     enabled[ch] = !(pca->getPWM(ch, true) & 0x1000);
-    // A channel that is off starts at straight, as in the stand-alone firmware: that is where the page's ON sends it.
     float joint = enabled[ch] ? servoAngle[ch] - 90 : 0;
     target[ch] = current[ch] = clampToServoRange(ch, joint);
   }
