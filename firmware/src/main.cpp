@@ -23,15 +23,15 @@ float currentAngle[16]; // last commanded angle per channel (before offset)
 // Re-tuned 2026-12-01 for the ankle-roll build; same set as servo-control/src/main.cpp.
 // LEFT_ANKLE and RIGHT_ANKLE are now ankle ROLL (there is no ankle pitch).
 const float ZERO_OFFSETS[16] = {
-    0,       // 0  LEFT_HIP_ROLL
-    +10,      // 1  LEFT_HIP
-    -16.0,      // 2  LEFT_KNEE
-    -20.5,      // 3  LEFT_ANKLE (roll)
+    -6,         // 0  LEFT_HIP_ROLL
+    10,         // 1  LEFT_HIP
+    -11,        // 2  LEFT_KNEE
+    -30,        // 3  LEFT_ANKLE (roll)
     0, 0, 0, 0, // 4-7 unused
-    15.0,      // 8  RIGHT_HIP_ROLL
-    -13.0,      // 9  RIGHT_HIP
-    +15.0,      // 10 RIGHT_KNEE
-    -22.5,      // 11 RIGHT_ANKLE (roll)
+    -15,        // 8  RIGHT_HIP_ROLL
+    -13,        // 9  RIGHT_HIP
+    -10,        // 10 RIGHT_KNEE
+    -7,         // 11 RIGHT_ANKLE (roll)
 };
 
 // {min, max} in degrees from straight, indexed by PCA9685 channel.

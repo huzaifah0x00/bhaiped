@@ -1,0 +1,162 @@
+<section id="v7-hip-link-strength-explained" aria-labelledby="v7-strength-title">
+  <style>
+    #v7-hip-link-strength-explained {
+      --old: color-mix(in srgb, var(--foreground) 47%, var(--background));
+      --revised: var(--viz-series-1);
+      --edge: color-mix(in srgb, var(--foreground) 48%, var(--background));
+      --face: color-mix(in srgb, var(--foreground) 6%, var(--background));
+      display: grid;
+      gap: calc(var(--font-size-base) * 0.9);
+    }
+    #v7-hip-link-strength-explained .test {
+      display: grid;
+      justify-items: center;
+      gap: calc(var(--font-size-base) * 0.38);
+    }
+    #v7-hip-link-strength-explained .test svg { width: 100%; height: 104px; display: block; }
+    #v7-hip-link-strength-explained .setup-labels {
+      width: min(100%, 360px);
+      display: flex;
+      justify-content: space-between;
+      gap: calc(var(--font-size-base) * 0.4);
+    }
+    #v7-hip-link-strength-explained .results { display: grid; }
+    #v7-hip-link-strength-explained .result-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 0.82fr);
+      gap: calc(var(--font-size-base) * 0.8);
+      align-items: center;
+      padding: calc(var(--font-size-base) * 0.62) 0;
+      border-top: 1px solid var(--border);
+    }
+    #v7-hip-link-strength-explained .result-head { align-items: start; }
+    #v7-hip-link-strength-explained .case {
+      display: grid;
+      gap: calc(var(--font-size-base) * 0.16);
+    }
+    #v7-hip-link-strength-explained .case span { font-weight: 500; }
+    #v7-hip-link-strength-explained .reading { display: grid; gap: 4px; min-width: 0; }
+    #v7-hip-link-strength-explained .mark-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      align-items: center;
+      gap: 7px;
+      color: var(--foreground);
+    }
+    #v7-hip-link-strength-explained .stroke {
+      height: 7px;
+      width: var(--fraction);
+      background: currentColor;
+    }
+    #v7-hip-link-strength-explained .stroke.old, #v7-hip-link-strength-explained .swatch.old { color: var(--old); }
+    #v7-hip-link-strength-explained .stroke.revised, #v7-hip-link-strength-explained .swatch.revised { color: var(--revised); }
+    #v7-hip-link-strength-explained .key { column-gap: 13px; row-gap: 4px; }
+    #v7-hip-link-strength-explained .key-item { display: inline-flex; align-items: center; gap: 5px; }
+    #v7-hip-link-strength-explained .swatch { width: 13px; height: 6px; background: currentColor; }
+    #v7-hip-link-strength-explained .fine-label { margin-top: 4px; display: block; }
+    #v7-hip-link-strength-explained .stress-value { font-weight: 500; }
+    #v7-hip-link-strength-explained .test path { vector-effect: non-scaling-stroke; }
+    @media (max-width: 560px) {
+      #v7-hip-link-strength-explained .result-row {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        row-gap: 8px;
+      }
+      #v7-hip-link-strength-explained .result-row .case {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 7px;
+      }
+      #v7-hip-link-strength-explained .result-head .case { display: none; }
+    }
+  </style>
+
+  <div>
+    <h2 id="v7-strength-title">What happens when the hip link gets pushed?</h2>
+    <span class="text-small text-muted fine-label">Computer test · The real printed links still need a load test</span>
+  </div>
+
+  <div class="test">
+    <svg id="v7-strength-jig" viewBox="0 0 360 104" role="img" aria-labelledby="v7-jig-title">
+      <title id="v7-jig-title">The model pushes on the large hip hole while holding the two small screw holes still.</title>
+      <defs>
+        <marker id="v7-strength-push-head" orient="auto" markerUnits="userSpaceOnUse" refX="9" refY="5" markerWidth="11" markerHeight="10">
+          <path d="M1 1L9 5L1 9" fill="none" stroke="var(--revised)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <g id="v7-strength-shape">
+        <path d="M75 20C61 17 51 25 49 36L49 64Q49 85 69 86L209 86Q221 86 229 77L250 58H275V24H248L218 57Q208 67 197 67H82V34Q82 24 75 20Z"
+          fill="color-mix(in srgb, var(--revised) 10%, var(--background))" stroke="var(--revised)" stroke-width="1.2" stroke-linejoin="round"/>
+        <ellipse cx="65" cy="38" rx="8" ry="9" fill="var(--background)" stroke="var(--revised)" stroke-width="1.2"/>
+        <circle cx="262" cy="34" r="3.25" fill="var(--background)" stroke="var(--edge)" stroke-width="1"/>
+        <circle cx="262" cy="47" r="3.25" fill="var(--background)" stroke="var(--edge)" stroke-width="1"/>
+        <path d="M288 12H312V77H288Z M288 24L304 12 M288 44L312 25 M288 63L312 45 M294 77L312 64"
+          fill="var(--face)" stroke="var(--edge)" stroke-width="1"/>
+        <path d="M271 34H288 M271 47H288" stroke="var(--edge)" stroke-width="1" fill="none"/>
+        <path d="M12 38H46" fill="none" stroke="var(--revised)" stroke-width="1.7" marker-end="url(#v7-strength-push-head)"/>
+      </g>
+    </svg>
+    <div class="setup-labels">
+      <span>Push the hip hole</span>
+      <span>Hold the screw end still</span>
+    </div>
+    <span class="text-small text-muted">Each push was about as strong as the weight of 1 kg.</span>
+  </div>
+
+  <div class="results" aria-label="Original and revised link results for three kinds of push">
+    <div class="result-row result-head">
+      <div class="case"><h3>On the biped</h3></div>
+      <div>
+        <h3>How far it bends</h3>
+        <div class="viz-row key text-small">
+          <span class="key-item"><span class="swatch old" aria-hidden="true"></span>Original</span>
+          <span class="key-item"><span class="swatch revised" aria-hidden="true"></span>Revised</span>
+        </div>
+      </div>
+      <div>
+        <h3>Stress in the plastic</h3>
+        <span class="text-small text-muted">Squeezing and stretching</span>
+      </div>
+    </div>
+    <div class="result-row">
+      <div class="case"><span>Standing still</span><small class="text-small text-muted">Push straight down</small></div>
+      <div class="reading" aria-label="Original bends 3.01 millimeters. Revised bends 2.85 millimeters.">
+        <div class="mark-row tabular-nums"><div class="stroke old" style="--fraction: 91%"></div><span>3.01 mm</span></div>
+        <div class="mark-row tabular-nums"><div class="stroke revised" style="--fraction: 86%"></div><span>2.85 mm</span></div>
+      </div>
+      <div>About the same</div>
+    </div>
+    <div class="result-row">
+      <div class="case"><span>Foot catches</span><small class="text-small text-muted">Push front to back</small></div>
+      <div class="reading" aria-label="Original bends 1 millimeter. Revised bends 2.28 millimeters.">
+        <div class="mark-row tabular-nums"><div class="stroke old" style="--fraction: 30%"></div><span>1.00 mm</span></div>
+        <div class="mark-row tabular-nums"><div class="stroke revised" style="--fraction: 69%"></div><span>2.28 mm</span></div>
+      </div>
+      <div class="stress-value" aria-label="Revised stress is 59 percent higher">59% higher</div>
+    </div>
+    <div class="result-row">
+      <div class="case"><span>Shove from the side</span><small class="text-small text-muted">Push left to right</small></div>
+      <div class="reading" aria-label="Original bends 2.06 millimeters. Revised bends 3.31 millimeters.">
+        <div class="mark-row tabular-nums"><div class="stroke old" style="--fraction: 62%"></div><span>2.06 mm</span></div>
+        <div class="mark-row tabular-nums"><div class="stroke revised" style="--fraction: 100%"></div><span>3.31 mm</span></div>
+      </div>
+      <div class="stress-value" aria-label="Revised stress is 24 percent higher">24% higher</div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('v7-hip-link-strength-explained');
+      const svg = root.querySelector('#v7-strength-jig');
+      const shape = root.querySelector('#v7-strength-shape');
+      function layout() {
+        const width = svg.clientWidth || 320;
+        const scale = Math.min(1, (width - 12) / 336);
+        svg.setAttribute('viewBox', '0 0 ' + width + ' 104');
+        shape.setAttribute('transform', 'translate(' + (width - scale * 324) / 2 + ' 6) scale(' + scale + ')');
+      }
+      new ResizeObserver(layout).observe(svg);
+      layout();
+    })();
+  </script>
+</section>
