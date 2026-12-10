@@ -119,11 +119,15 @@ void setup()
   pca.setOscillatorFrequency(27000000);
   pca.setPWMFreq(50);
 
-  setBasePosition();
-  delay(1000);
-  setStandingPosition();
-  delay(1000);
-  setLeanLeftPosition();
+  // Disable all PCA9685 outputs until a servo command enables them.
+  for (uint8_t ch = 0; ch < 16; ch++)
+    pca.setPWM(ch, 0, 4096);
+
+  // setBasePosition();
+  // delay(1000);
+  // setStandingPosition();
+  // delay(1000);
+  // setLeanLeftPosition();
 }
 
 void loop()

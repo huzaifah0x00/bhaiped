@@ -1,7 +1,7 @@
 # Bhai-ped
 
 Making this public for my group members because im too lazy to add each one individually... if you're not my team member. please ignore this repo  
-An eight-servo biped built for RIME 812. The ESP32 drives the servos through a PCA9685, moves into a standing pose at boot, then accepts joint targets over Bluetooth. Pose Studio previews those targets in MuJoCo and sends them to the robot when instructed.
+An eight-servo biped built for RIME 812. The ESP32 drives the servos through a PCA9685 and accepts joint targets over Bluetooth. The servo outputs start off at boot. Pose Studio previews joint targets in MuJoCo and sends them to the robot when instructed.
 
 ## Start in simulation
 
@@ -43,4 +43,3 @@ The script builds, uploads, and restores your Wi-Fi. For the first upgrade from 
 
 - From `firmware/`, run `sim/run.sh` for kinematics or `sim/run.sh physics` to replay firmware commands in MuJoCo. Install `g++` and `uv`. Add `--demo` or `--manual` after `physics` to try poses directly.
 - To calibrate servos, flash the separate project with `pio run -d servo-tuner -t upload` from the repo root. Open [the tuner](servo-tuner/index.html) locally in Chrome and connect over USB. Reflash the main firmware afterward.
-- To boot with servos off, flash the alternate BLE firmware with `pio run -d servo-control -t upload`.
