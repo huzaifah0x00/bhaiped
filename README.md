@@ -1,7 +1,16 @@
 # Bhai-ped
 
-Making this public for my group members because im too lazy to add each one individually... if you're not my team member. please ignore this repo  
 An eight-servo biped built for RIME 812. The ESP32 drives the servos through a PCA9685 and accepts joint targets over Bluetooth. The servo outputs start off at boot. Pose Studio previews joint targets in MuJoCo and sends them to the robot when instructed.
+
+## Repo layout
+
+| Directory | Contents |
+|---|---|
+| [`cad/`](cad/README.md) | Mechanical designs and assembly exports |
+| [`print/`](print/README.md) | OrcaSlicer projects, PETG settings, and print preparation tools |
+| [`firmware/`](firmware/) | ESP32 firmware, OTA upload, and the [desktop simulator and shared MuJoCo model](firmware/sim/README.md) |
+| [`servo-control/`](servo-control/README.md) | Pose Studio for simulation and Bluetooth control |
+| [`docs/design/`](docs/design/) | [v7 hip-link strength analysis](docs/design/hip-link-strength-explained.html), v6 mass estimates ([table](docs/design/biped-part-masses.html), [interactive model](docs/design/biped-three-masses.html)), and [kinematics references](docs/design/kinematics/) |
 
 ## Start in simulation
 
@@ -9,7 +18,7 @@ Install `uv` and Node.js 22.12+ (or 20.19+). From the repo root:
 
 ```sh
 cd servo-control
-npm  
+npm ci
 npm run dev
 ```
 
@@ -17,7 +26,7 @@ Open the printed localhost URL in Chrome or Chromium. Adjust joints in **On stan
 
 ## Firmware
 
-1. Print both PETG plates in OrcaSlicer using the [v6 ankle roll v3 project](print/README.md). Use two MG996R ankle servos and six MG90S hip/knee servos. See [CAD](cad/) for assembly.
+1. For the v6 ankle-roll v3 build, print both PETG plates in OrcaSlicer using the [v6 ankle-roll v3 project](print/README.md#v6-ankle-roll-v3-plates-2026-11-29-petg). Use two MG996R ankle servos and six MG90S hip/knee servos. See the [CAD index](cad/README.md) for designs by revision.
 2. Connect the ESP32 to the PCA9685 at address `0x40` (SDA 21, SCL 22). Use a separate servo supply on V+ with common ground. Wire channels 0–3 for the left leg and 8–11 for the right, ordered hip roll, hip pitch, knee, ankle roll.
 3. Support the robot before powering or flashing it. From the repo root, flash the ESP32 over USB:
 
@@ -39,7 +48,6 @@ On Linux with NetworkManager, save `biped-ota` with password `bhaiped-ota`. From
 
 The script builds, uploads, and restores your Wi-Fi. For the first upgrade from older firmware, use its saved Wi-Fi profile or flash over USB, then update the saved password.
 
-## Other tools
+## Desktop simulation
 
-- From `firmware/`, run `sim/run.sh` for kinematics or `sim/run.sh physics` to replay firmware commands in MuJoCo. Install `g++` and `uv`. Add `--demo` or `--manual` after `physics` to try poses directly.
-- To calibrate servos, flash the separate project with `pio run -d servo-tuner -t upload` from the repo root. Open [the tuner](servo-tuner/index.html) locally in Chrome and connect over USB. Reflash the main firmware afterward.
+From `firmware/`, run `sim/run.sh` for kinematics or `sim/run.sh physics` to replay firmware commands in MuJoCo. Install `g++` and `uv`. See the [simulator guide](firmware/sim/README.md) for manual controls and experiments.

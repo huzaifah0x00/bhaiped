@@ -1,10 +1,28 @@
 # Bhai-ped: print files
 
-**Current version: v6 ankle roll v3 (MG996R on the ankle-roll joints), in PETG.** Open [`v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf`](v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf) in OrcaSlicer (File › Open Project). The project contains both plates and their settings. Slice both plates before exporting G-code.
+## v7 print files
+
+| Project | Contents |
+|---|---|
+| [December 7 assembly](v7/bhaiped_v7_2026-12-07.3mf) | Initial v7 plate and its [PETG G-code](v7/bhaiped_v7_2026-12-07_PETG_16h1m.gcode) |
+| [December 9 changes](v7/bhaiped_v7_2026-12-09_changes.3mf) | Updated plate with embedded PETG G-code |
+| [December 9 CAD changes](v7/bhaiped_v7_2026-12-09_cad_changes.3mf) | Changed parts with embedded PETG G-code |
+| [Hip-pitch clearance links](v7/bhaiped_v7_hip_pitch_clearance_links.3mf) | Revised links and their [PETG G-code](v7/bhaiped_v7_hip_pitch_clearance_links_PETG.gcode) |
+
+The two December 9 projects include their original toolpaths in `Metadata/plate_1.gcode`. To extract them byte-for-byte, run these commands from the repo root:
+
+```sh
+unzip -p print/v7/bhaiped_v7_2026-12-09_changes.3mf Metadata/plate_1.gcode > bhaiped_v7_2026-12-09_changes_PETG.gcode
+unzip -p print/v7/bhaiped_v7_2026-12-09_cad_changes.3mf Metadata/plate_1.gcode > bhaiped_v7_2026-12-09_cad_changes_PETG.gcode
+```
+
+## Earlier revisions
+
+For the v6 ankle-roll v3 build (MG996R on the ankle-roll joints), open the [PETG project](v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf) in OrcaSlicer (File › Open Project). The project contains both plates and their settings. Slice both plates before exporting G-code.
 
 | Version | CAD | Project | Status |
 |---|---|---|---|
-| v6 ankle roll v3 | `../cad/bp v6 - ankle - roll - mg996r v3.step` (2026-11-29 22:29) | `v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf` | **current**, whole robot in **PETG**: 2 plates, 12.0 h, 193 g, supports on the feet only |
+| v6 ankle roll v3 | `../cad/bp v6 - ankle - roll - mg996r v3.step` (2026-11-29 22:29) | `v6-ankle-roll-v3/bhaiped_v6-ankle-roll-v3.3mf` | Whole robot in **PETG**, 2 plates, 12.0 h, 193 g, supports on the feet only |
 | v6 | RMC archive (2026-11-28 13:53) | RMC archive | changed parts only: 10.0 h, 152 g, no supports |
 | v5 | `../cad/bp v5.step` (2026-11-22 20:27) | `v5/bhaiped_v5.3mf` | printed; v6 reuses its thigh and shank yokes: ~8.2 h, 154 g, no supports. Plate layout edited in Orca (2026-11-23), see below |
 
