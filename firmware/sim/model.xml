@@ -64,6 +64,10 @@
       <geom name="pelvis_print" class="solid" mesh="pelvis_print" material="print" />
       <geom name="pelvis_servo" class="solid" mesh="pelvis_servo" material="servo" />
       <site name="imu" group="4" />
+      <!-- The top plate surface is 28.45 mm above the pelvis origin. -->
+      <body name="electronics_payload" pos="0 0 0.03845">
+        <geom name="electronics_payload" class="solid" type="box" size="0.03 0.05 0.01" mass="0.3" rgba="0.23 0.36 0.44 1" />
+      </body>
       <body name="LEFT_roll" pos="0.025 0.03635 0">
         <inertial mass="0.079032411" pos="-0.046092221 0.0042188364 -8.7982891e-05" fullinertia="2.3880037e-06 2.3556735e-06 3.9297998e-06 8.8252931e-07 -1.8409429e-08 3.2840423e-08" />
         <joint name="LEFT_HIP_ROLL" axis="-1 0 0" class="MG996R" />

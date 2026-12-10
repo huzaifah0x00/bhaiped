@@ -71,15 +71,25 @@ export class Simulator {
     this.data = new this.mj.MjData(this.model); this.timestep = this.model.opt.timestep; this.robot = new THREE.Group(); this.scene.add(this.robot);
     this.geoms = []; this.motorMeshes = Array.from({ length: 8 }, () => []);
     const m = this.model;
+    const { mjGEOM_MESH, mjGEOM_BOX } = this.mj.mjtGeom;
     for (let i = 0; i < m.ngeom; i++) {
-      if (m.geom_type[i] !== 7 || m.geom_group[i] !== 0) continue;
-      const meshId = m.geom_dataid[i], v0 = m.mesh_vertadr[meshId], nv = m.mesh_vertnum[meshId], f0 = m.mesh_faceadr[meshId], nf = m.mesh_facenum[meshId];
-      const indexed = new THREE.BufferGeometry();
-      indexed.setAttribute('position', new THREE.Float32BufferAttribute(m.mesh_vert.slice(v0 * 3, (v0 + nv) * 3), 3));
-      indexed.setIndex(Array.from(m.mesh_face.slice(f0 * 3, (f0 + nf) * 3)));
-      const geometry = toCreasedNormals(indexed, 35 * toRad);
+      if (m.geom_group[i] !== 0) continue;
       const name = m.geom(i).name;
-      const color = name.endsWith('_print') ? '#eee9d2' : name.endsWith('_servo') ? '#2b3031' : '#9b9e99';
+      let geometry, color;
+      if (m.geom_type[i] === mjGEOM_MESH.value) {
+        const meshId = m.geom_dataid[i], v0 = m.mesh_vertadr[meshId], nv = m.mesh_vertnum[meshId], f0 = m.mesh_faceadr[meshId], nf = m.mesh_facenum[meshId];
+        const indexed = new THREE.BufferGeometry();
+        indexed.setAttribute('position', new THREE.Float32BufferAttribute(m.mesh_vert.slice(v0 * 3, (v0 + nv) * 3), 3));
+        indexed.setIndex(Array.from(m.mesh_face.slice(f0 * 3, (f0 + nf) * 3)));
+        geometry = toCreasedNormals(indexed, 35 * toRad);
+        color = name.endsWith('_print') ? '#eee9d2' : name.endsWith('_servo') ? '#2b3031' : '#9b9e99';
+      } else if (m.geom_type[i] === mjGEOM_BOX.value) {
+        const size = i * 3, rgba = i * 4;
+        geometry = new THREE.BoxGeometry(2 * m.geom_size[size], 2 * m.geom_size[size + 1], 2 * m.geom_size[size + 2]);
+        color = new THREE.Color().setRGB(m.geom_rgba[rgba], m.geom_rgba[rgba + 1], m.geom_rgba[rgba + 2], THREE.SRGBColorSpace);
+      } else {
+        continue;
+      }
       const material = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: name.endsWith('_horn') ? .3 : .03 });
       const mesh = new THREE.Mesh(geometry, material); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
       this.robot.add(mesh); this.geoms.push({ id: i, mesh, color });
