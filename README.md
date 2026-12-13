@@ -2,6 +2,10 @@
 
 An eight-servo biped built for RIME 812. The ESP32 drives the servos through a PCA9685 and accepts joint targets over Bluetooth. The servo outputs start off at boot. Pose Studio previews joint targets in MuJoCo and sends them to the robot when instructed.
 
+## Demo
+
+[Watch the demo video](https://huzaifah0x00.github.io/bhaiped/2026-12-13%2016-12-54.mp4) · [Download the MP4](docs/2026-12-13%2016-12-54.mp4?raw=true)
+
 ## Repo layout
 
 | Directory | Contents |
