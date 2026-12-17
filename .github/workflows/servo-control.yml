@@ -1,0 +1,71 @@
+name: Servo Control
+
+on:
+  pull_request:
+    paths:
+      - 'servo-control/**'
+      - 'firmware/sim/*.py'
+      - 'firmware/sim/model.xml'
+      - 'firmware/sim/meshes/**'
+      - '.github/workflows/servo-control.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'servo-control/**'
+      - 'firmware/sim/*.py'
+      - 'firmware/sim/model.xml'
+      - 'firmware/sim/meshes/**'
+      - '.github/workflows/servo-control.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servo-control-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: servo-control
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            servo-control
+            firmware/sim/meshes
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: servo-control/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: node --test web/*.test.js
+      - run: npm run build
+      - name: Publish to bhaiped.huzaifah.dev
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DEPLOY_KEY: ${{ secrets.BHAIPED_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.BHAIPED_KNOWN_HOSTS }}
+        run: |
+          cd dist
+          echo "$GITHUB_SHA" > revision.txt
+          zip -qr "$RUNNER_TEMP/release.zip" .
+          umask 077
+          key="$RUNNER_TEMP/deploy"
+          trap 'rm -f "$key"' EXIT
+          echo "$DEPLOY_KEY" > "$key"
+          echo "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          host=${KNOWN_HOSTS%% *}
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" "bhaiped@$host" < "$RUNNER_TEMP/release.zip"
+          base=https://bhaiped.huzaifah.dev
+          test "$(curl -fsS --retry 3 "$base/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA"
+          curl -fsS --retry 3 "$base/" | cmp - index.html

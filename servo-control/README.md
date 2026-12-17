@@ -1,5 +1,7 @@
 # Bhai-ped Pose Studio
 
+[Open Pose Studio](https://bhaiped.huzaifah.dev/) in Chrome or Chromium. The hosted app has its own browser storage. Use the export and import controls to move poses and animations from localhost.
+
 Run the pose editor locally from this directory:
 
 ```bash
@@ -33,3 +35,15 @@ Turn on **Loop** before playing an animation to move directly from the last pose
 The floor mode uses the free-body MuJoCo model, including gravity, sole contact and friction. **On stand** fixes the pelvis above the floor to inspect joint movement without balancing. The orange marker is the estimated center of mass; motor parts are colored by requested torque compared with the simulated motor limit. **Show torque** reveals the numeric table. These results are estimates, not measurements from the physical robot: servo backlash, actual loads and mounting, and most leg-to-leg collisions are not modeled. A joint's actual angle is not reported by the current firmware.
 
 To build a static version, run `npm run build` and serve `dist/` from localhost or HTTPS. The app requires a secure browser context for Web Bluetooth; opening the HTML file directly does not run the bundled application. No physical robot is needed to use the simulation.
+
+## Deployment
+
+[Servo Control](https://github.com/huzaifah0x00/bhaiped/actions/workflows/servo-control.yml) tests and builds pull requests and pushes affecting this app, the shared simulation Python files, model, meshes or workflow. Successful pushes to `main` publish `dist/` and check the live page and [revision](https://bhaiped.huzaifah.dev/revision.txt). To redeploy, run the workflow manually on `main`. Firmware uploads are separate.
+
+Cloudflare routes the hostname to Nginx on the droplet. Certbot handles HTTPS. The repository secrets `BHAIPED_KNOWN_HOSTS` (one IPv4 SSH host key line) and `BHAIPED_DEPLOY_KEY` (the dedicated private key) authenticate the upload. The `bhaiped` account's restricted key runs only `/usr/local/bin/bhaiped-deploy`, installed by an administrator from [the receiver](../.github/deploy/bhaiped.py). Changes to that script require a separate server install.
+
+The receiver switches `/var/www/bhaiped/current` atomically and keeps the preceding release. For a durable rollback, revert the offending change on `main`. For an immediate rollback, inspect `ls -l /var/www/bhaiped` on the server, then substitute the previous commit for `SHA` in this command on the server.
+
+```bash
+cd /var/www/bhaiped && test -f release-SHA/index.html && sudo -u bhaiped ln -s release-SHA .rollback && sudo -u bhaiped mv -Tf .rollback current
+```
