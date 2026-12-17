@@ -79,7 +79,7 @@ class PoseExchange extends LitElement {
           Each leg uses hip roll, hip pitch, knee, and ankle roll. The text after // is the pose name.
         </p>
         ${animations ? html`<p class="microcopy">
-          Import links each step to a pose already in Saved poses. The preview shows the current saved angles.
+          Matching saved poses stay linked. Other steps import as captured angles; no separate pose import is needed.
         </p>` : nothing}
         <label class="pose-exchange-label" for="${kind}-export-source">Export ${plural}</label>
         <select id="${kind}-export-source" .value=${this.source} @change=${event => {

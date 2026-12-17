@@ -103,6 +103,27 @@ class PoseEditor extends WorkspacePanel {
             Reset pose
           </button>
         </div>
+        <div class="link-controls">
+          <label class="toggle-label link-toggle">
+            <input id="linked-mode" type="checkbox">
+            <span class="toggle"></span> Link joints
+            <span class="link-mode-hint">Move a group together</span>
+          </label>
+          <div class="link-body" id="link-body" hidden>
+            <select id="linked-preset" aria-label="Linked joint preset">
+              <option value="">Custom selection</option>
+              <option value="leftBend">Left leg bend</option>
+              <option value="rightBend">Right leg bend</option>
+              <option value="crouch">Both legs bend</option>
+              <option value="leftShift">Left hip + ankle roll</option>
+              <option value="rightShift">Right hip + ankle roll</option>
+              <option value="shift">Weight shift</option>
+            </select>
+            <div class="link-columns"><span>Left leg</span><span>Right leg</span></div>
+            <div id="linked-joints" class="link-grid"></div>
+            <p class="link-help">Click to select · +/− reverses direction</p>
+          </div>
+        </div>
         <div class="segmented" id="leg-picker">
           <button data-leg="left" class="selected">
             Left leg
@@ -128,6 +149,11 @@ class PoseEditor extends WorkspacePanel {
           <button data-step="5" title="Increase 5 degrees">
             +5°
           </button>
+        </div>
+        <div class="capture-toolbar">
+          <button id="capture-step" class="button primary">＋ Capture step</button>
+          <button id="update-step" class="button secondary" disabled>Update step</button>
+          <span id="capture-context" class="microcopy">Adds current angles to the animation</span>
         </div>
         <div class="editor-bottom">
           <label class="toggle-label">
@@ -273,6 +299,17 @@ class AnimationPanel extends WorkspacePanel {
             <span class="toggle"></span> Loop
           </label>
         </div>
+        <p class="microcopy recording-help">Adjust joints → Capture step → repeat. Captures editor targets, not measured robot positions.</p>
+        <div class="recording-tools">
+          <span id="recording-status" role="status" class="microcopy">Draft auto-saves in this browser</span>
+          <button id="new-recording" class="text-button">New</button>
+          <button id="undo-recording" class="text-button" disabled>Undo</button>
+        </div>
+        <details class="recording-recovery">
+          <summary>Robot fell? Resume safely</summary>
+          <p class="microcopy">Use Servos off and support the robot. Reset the simulation or reconnect without clearing steps. Edit a step to load it with live control off, then explicitly Apply current pose when ready. With servos off, actual joint positions are unknown.</p>
+          <p class="microcopy">Drafts survive refresh on this browser and URL. Save or export for a separate backup. Undo lasts until refresh.</p>
+        </details>
         <p id="animation-status" class="microcopy" role="status" hidden></p>
         <div class="save-row">
           <input
@@ -291,7 +328,7 @@ class AnimationPanel extends WorkspacePanel {
         >
           <biped-animation-exchange></biped-animation-exchange>
           <p id="empty-animation" class="microcopy">
-            Use Add on saved poses to build an animation.
+            Adjust the joints, then click Capture step in the pose editor. No pose name needed.
           </p>
           <ol id="animation-list" class="pose-list"></ol>
           <div id="saved-animations" class="pose-list" aria-label="Saved animations"></div>

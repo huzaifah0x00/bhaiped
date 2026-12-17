@@ -55,6 +55,27 @@ biped-simulation, biped-pose-editor, biped-robot-controls, biped-pose-library, b
 .quick-row { grid-template-columns: 1fr auto auto; gap: 3px; margin: 0; }
 .quick-row button { padding: 4px; }
 .quick-row span { white-space: nowrap; }
+.link-controls { margin: 10px 0 8px; }
+.link-toggle { display: flex; min-height: 28px; color: var(--ink); }
+.link-mode-hint { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--muted); }
+.link-body { margin-top: 8px; }
+#linked-preset { width: 100%; padding: 8px 10px; border: 1px solid #dce6de; border-radius: 6px; background: #f8faf7; color: #365343; font: 600 12px system-ui; }
+#linked-preset:focus-visible { outline: 3px solid #8bbf79; outline-offset: 2px; }
+.link-columns, .link-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.link-columns { margin: 10px 0 5px; font-size: 10px; font-weight: 700; color: var(--muted); text-align: center; }
+.link-joint { display: flex; min-width: 0; border: 1px solid #e1e8e2; border-radius: 6px; background: #fff; }
+.link-joint.selected { border-color: #82aa8c; background: #eef6ec; }
+.link-joint button { border: 0; background: transparent; color: #687d6f; min-height: 34px; font-size: 12px; }
+.link-choose { flex: 1; min-width: 0; text-align: left; padding: 7px 8px; border-radius: 5px 0 0 5px; }
+.link-choose:hover { background: #f0f5ee; }
+.link-joint.selected .link-choose { color: #244e34; font-weight: 700; }
+.link-joint .link-direction { flex: 0 0 30px; border-left: 1px solid #e1e8e2; border-radius: 0 5px 5px 0; font-size: 17px; }
+.link-joint.selected .link-direction { background: #e0eddc; color: #315a43; border-color: #c1d6be; }
+.link-joint .link-direction:disabled { visibility: hidden; }
+.link-help { margin: 7px 0 9px; color: var(--muted); font-size: 10px; }
+.editor.linking :is(#leg-picker, #joint-list, .quick-adjust), .editor.linking .editor-bottom .toggle-label { display: none; }
+.editor.linking .editor-bottom { justify-content: center; }
+.editor.linking .nudger strong { font-size: 15px; }
 .live-row { padding: 5px 0; margin: 4px 0; }
 .robot-panel .microcopy { margin: 5px 0; }
 .pose-list { margin-top: 5px; }
@@ -62,6 +83,24 @@ biped-simulation, biped-pose-editor, biped-robot-controls, biped-pose-library, b
 #animation-list li { padding: 2px 0; font-size: 12px; overflow-wrap: anywhere; }
 #animation-list .speed-row { display: inline-flex; margin: 0 0 0 8px; }
 #animation-list button { margin-left: 8px; }
+.capture-toolbar { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.capture-toolbar .microcopy { grid-column: 1 / -1; font-size: 10px; }
+.recording-help { margin: 8px 0 4px; color: #687d6f; }
+.recording-tools { display: flex; align-items: center; gap: 6px; }
+.recording-tools > span { flex: 1; }
+.recording-recovery { margin: 4px 0; font-size: 11px; color: #687d6f; }
+.recording-recovery summary { cursor: pointer; }
+#animation-list { padding-left: 23px; }
+#animation-list .recording-step { padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+#animation-list .recording-step.selected { background: #f3f8ef; border-color: #9dbb93; }
+.recording-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.recording-step-head > span { font-weight: 650; color: #365343; }
+.recording-step-head > small { color: var(--muted); font-size: 9px; white-space: nowrap; }
+#animation-list .recording-step .speed-row { margin: 6px 0; }
+#animation-list .recording-step input { padding: 4px 6px; }
+.recording-step-actions { display: flex; gap: 5px; }
+#animation-list .recording-step-actions button { margin: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; min-width: 30px; }
+.recording-step-actions button:last-child { margin-left: auto !important; }
 .animation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
 .animation-actions .speed-row { margin: 0; }
 .empty { padding: 3px 0; }
