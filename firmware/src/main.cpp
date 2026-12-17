@@ -20,15 +20,18 @@ float currentAngle[16]; // last commanded angle per channel (before offset)
 
 // Calibration offsets in degrees, indexed by PCA9685 channel.
 const float ZERO_OFFSETS[16] = {
-    -6,         // 0  LEFT_HIP_ROLL
-    10,         // 1  LEFT_HIP
-    -11,        // 2  LEFT_KNEE
-    -30,        // 3  LEFT_ANKLE (roll)
-    0, 0, 0, 0, // 4-7 unused
-    -15,        // 8  RIGHT_HIP_ROLL
-    -13,        // 9  RIGHT_HIP
-    -10,        // 10 RIGHT_KNEE
-    -7,         // 11 RIGHT_ANKLE (roll)
+    -6,  // 0  LEFT_HIP_ROLL
+    10,  // 1  LEFT_HIP
+    -11, // 2  LEFT_KNEE
+    -30, // 3  LEFT_ANKLE (roll)
+    0,
+    0,
+    0,
+    0,   // 4-7 unused
+    -15, // 8  RIGHT_HIP_ROLL
+    -13, // 9  RIGHT_HIP
+    -10, // 10 RIGHT_KNEE
+    -7,  // 11 RIGHT_ANKLE (roll)
 };
 
 const uint8_t LED_PIN = 2;
@@ -52,7 +55,8 @@ void slowMove(uint8_t ch, float to, int durationMs)
   }
 }
 
-void setBasePosition() {
+void setBasePosition()
+{
   setAngle(LEFT_KNEE, 90);
   setAngle(LEFT_ANKLE, 90);
   setAngle(LEFT_HIP, 90);
@@ -98,8 +102,8 @@ void setPose(const Pose &p, int durationMs = 1500)
 }
 
 const Pose STANDING_POSE = {
-    0, -30, 0, 0,  // left:  hip roll, hip, knee, ankle
-    0, 30, 0, 0    // right: hip roll, hip, knee, ankle
+    0, -30, 0, 0, // left:  hip roll, hip, knee, ankle
+    0, 30, 0, 0   // right: hip roll, hip, knee, ankle
 };
 
 void setStandingPosition()
@@ -112,6 +116,27 @@ void setLeanLeftPosition()
   setPose({10, -15, 5, -10, 10, 45, -45, -10});
 }
 
+void walk()
+{
+  // Right step
+  setPose({15, 0, 0, -15, 20, 0, 0, -20});
+  setPose({0, 0, 0, -25, 20, 0, 0, -20});
+  setPose({0, 0, 0, -25, 15, 35, -35, -25});
+  delay(10000);
+  setPose({0, 0, 0, 0, 0, 35, -35, 20});
+  setPose({0, 0, 0, 0, 0, 0, 0, 20});
+  setPose({});
+
+  // Left step
+  setPose({-20, 0, 0, 20, -15, 0, 0, 15});
+  setPose({-20, 0, 0, 20, 0, 0, 0, 25});
+  setPose({-15, -35, 35, 25, 0, 0, 0, 25});
+  delay(10000);
+  setPose({0, -35, 35, -20, 0, 0, 0, 0});
+  setPose({0, 0, 0, -20, 0, 0, 0, 0});
+  setPose({});
+}
+
 void setup()
 {
   Wire.begin();
@@ -119,15 +144,13 @@ void setup()
   pca.setOscillatorFrequency(27000000);
   pca.setPWMFreq(50);
 
-  // Disable all PCA9685 outputs until a servo command enables them.
   for (uint8_t ch = 0; ch < 16; ch++)
-    pca.setPWM(ch, 0, 4096);
+      pca.setPWM(ch, 0, 4096);
 
+  // delay(1000);
   // setBasePosition();
-  // delay(1000);
-  // setStandingPosition();
-  // delay(1000);
-  // setLeanLeftPosition();
+  // delay(5000);
+  // walk();
 }
 
 void loop()

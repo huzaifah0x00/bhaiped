@@ -32,6 +32,16 @@ test('incomplete hold input survives refresh without becoming a valid zero', () 
   const restored = restoreRecording(JSON.parse(JSON.stringify(value)), findPose);
   assert.equal(restored.steps[0].hold, null); assert.equal(restored.selected, null);
 });
+test('step speeds survive capture, copy, resolution and refresh', () => {
+  const steps = [captureStep(angles, 'Slow', 0, 20), { poseId: 'saved', hold: 1, speed: 60 }, captureStep(angles, 'Default')];
+  const restored = restoreRecording(JSON.parse(JSON.stringify({ version: 1, name: 'Speeds', steps, editorPose: angles })), findPose);
+  assert.deepEqual(restored.steps.map(s => resolveStep(copyStep(s), findPose).speed), [20, 60, undefined]);
+  assert.equal(Object.hasOwn(copyStep(steps[2]), 'speed'), false);
+});
+test('incomplete speed input remains invalid after refresh', () => {
+  const restored = restoreRecording({ version: 1, name: '', steps: [captureStep(angles, 'Step', 0, null)], editorPose: angles }, findPose);
+  assert.equal(restored.steps[0].speed, null);
+});
 test('bad drafts and missing library references are rejected, not partially restored', () => {
   const value = { version: 1, name: '', steps: [{ poseId: 'missing', hold: 0 }], editorPose: angles };
   assert.throws(() => restoreRecording(value, findPose));

@@ -1,0 +1,37 @@
+{0, 0, 0, -25, 20, 0, 0, -20}, // something 2
+{15, 0, 0, -15, 20, 0, 0, -20}, // soemthing
+{-20, 0, 0, 20, -15, 0, 0, 15}, // something left
+{-20, 0, 0, 20, 0, 0, 0, 25}, // something left 2
+{0, 0, 0, 0, 0, 0, 0, 0}, // zero
+{0, -25, 25, -25, 5, 25, -25, -25}, // what
+{0, 0, 0, -25, 15, 35, -35, -25}, // something forward
+{0, 0, 0, 0, 0, 35, -35, 20}, // something down
+{-15, -35, 35, 25, 0, 0, 0, 25}, // something left forward
+{0, -35, 35, -20, 0, 0, 0, 0}, // something left down
+{0, 0, 0, 0, 0, 0, 0, 20}, // something down 2
+{0, 0, 0, -20, 0, 0, 0, 0}, // something left down 2
+{-30, 65, -65, 15, -20, 0, 0, 20}, // left leg lift
+{-10, 0, 10, 10, 10, 0, -10, -5}, // new standing pose
+
+
+Animation: lift legs
+0s {15, 0, 0, -15, 20, 0, 0, -20}, // soemthing
+1s {0, 0, 0, -25, 20, 0, 0, -20}, // something 2
+0s {0, 0, 0, 0, 0, 0, 0, 0}, // zero
+0s {-20, 0, 0, 20, -15, 0, 0, 15}, // something left
+1s {-20, 0, 0, 20, 0, 0, 0, 25}, // something left 2
+1s {0, 0, 0, 0, 0, 0, 0, 0}, // zero
+
+Animation: walk
+0s {15, 0, 0, -15, 20, 0, 0, -20}, // soemthing
+0s {0, 0, 0, -25, 20, 0, 0, -20}, // something 2
+5s {0, 0, 0, -25, 15, 35, -35, -25}, // something forward
+0s {0, 0, 0, 0, 0, 35, -35, 20}, // something down
+0s {0, 0, 0, 0, 0, 0, 0, 20}, // something down 2
+0s {0, 0, 0, 0, 0, 0, 0, 0}, // zero
+0s {-20, 0, 0, 20, -15, 0, 0, 15}, // something left
+0s {-20, 0, 0, 20, 0, 0, 0, 25}, // something left 2
+5s {-15, -35, 35, 25, 0, 0, 0, 25}, // something left forward
+0s {0, -35, 35, -20, 0, 0, 0, 0}, // something left down
+0s {0, 0, 0, -20, 0, 0, 0, 0}, // something left down 2
+0s {0, 0, 0, 0, 0, 0, 0, 0}, // zero

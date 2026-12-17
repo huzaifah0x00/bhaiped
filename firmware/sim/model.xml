@@ -17,7 +17,8 @@
       <geom type="mesh" group="0" contype="2" friction="0.4 0.01 0.001" />
     </default>
     <default class="sole">
-      <geom contype="1" conaffinity="1" group="3" friction="0.4 0.01 0.001" rgba="0.2 0.2 0.2 0.3" />
+      <!-- Rubber-like grip estimate; rigid soles, sliding friction only. -->
+      <geom contype="1" conaffinity="1" group="3" condim="3" friction="1.0 0.01 0.001" rgba="0.2 0.2 0.2 0.3" />
     </default>
     <default class="MG996R">
       <joint damping="0.15" armature="0.001" range="-150 150" />

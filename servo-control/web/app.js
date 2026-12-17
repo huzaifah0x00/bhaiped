@@ -249,9 +249,9 @@ function saveRecording() {
   const status = $('#recording-status');
   try {
     localStorage.setItem(recordingKey, JSON.stringify(recordingState()));
-    status.textContent = 'Draft saved in this browser'; status.classList.remove('exchange-error');
+    status.textContent = ''; status.hidden = true;
   } catch {
-    status.textContent = 'Auto-save failed — export your animation before closing'; status.classList.add('exchange-error');
+    status.textContent = 'Auto-save failed — export your animation before closing'; status.hidden = false;
   }
 }
 function checkpointRecording() {
@@ -266,7 +266,7 @@ function captureCurrent(replace = false) {
   checkpointRecording();
   if (replace) {
     const previous = animation[selectedStep];
-    animation[selectedStep] = captureStep(draft, resolveStep(previous, findPose).name, previous.hold);
+    animation[selectedStep] = captureStep(draft, resolveStep(previous, findPose).name, previous.hold, previous.speed);
   } else {
     animation.push(captureStep(draft, `Step ${animation.length + 1}`));
     selectedStep = animation.length - 1;
@@ -337,12 +337,13 @@ try {
   if (Array.isArray(stored)) {
     savedAnimations = stored.filter(item => typeof item?.name === 'string' &&
       Array.isArray(item.steps) && item.steps.length && item.steps.every(step =>
-        (findPose(step?.poseId) || validPose(step)) && Number.isFinite(step.hold ?? item.hold)
+        (findPose(step?.poseId) || validPose(step)) && Number.isFinite(step.hold ?? item.hold) &&
+        (step.speed === undefined || Number.isInteger(step.speed) && step.speed >= 1 && step.speed <= 1000)
       )).map(item => ({
         name: item.name,
         steps: item.steps.map(step => {
-          if (step.kind === 'capture' && validPose(step)) return captureStep(step.deg, step.name, step.hold ?? item.hold);
-          if (findPose(step.poseId)) return { poseId: step.poseId, hold: step.hold ?? item.hold };
+          if (step.kind === 'capture' && validPose(step)) return captureStep(step.deg, step.name, step.hold ?? item.hold, step.speed);
+          if (findPose(step.poseId)) return copyStep({ ...step, hold: step.hold ?? item.hold });
           migrated = true;
           let pose = matchPose(step, originalPoses) ?? poses.find(saved =>
             saved.name === step.name && saved.deg.every((value, index) => value === step.deg[index])
@@ -351,7 +352,7 @@ try {
             pose = makePose({ name: step.name, deg: step.deg });
             poses.push(pose);
           }
-          return { poseId: pose.id, hold: step.hold ?? item.hold };
+          return copyStep({ poseId: pose.id, hold: step.hold ?? item.hold, speed: step.speed });
         })
       }));
   }
@@ -366,13 +367,13 @@ try {
     animation.push(...restored.steps); selectedStep = restored.selected;
     $('#animation-name').value = restored.name; draft = restored.editorPose;
     sim.setPose(draft);
-    $('#recording-status').textContent = 'Draft restored · robot unchanged';
+    $('#recording-status').hidden = true;
   }
 } catch {
   // Preserve an unreadable draft rather than silently overwriting it.
   recordingWritable = false;
   $('#recording-status').textContent = 'Could not restore draft. Auto-save paused; export new work.';
-  $('#recording-status').classList.add('exchange-error');
+  $('#recording-status').hidden = false;
 }
 
 function persistAnimations(next = savedAnimations) {
@@ -429,7 +430,7 @@ $('#save-animation').addEventListener('click', () => {
   notice(`Saved ${name}. Recording kept so you can continue.`);
   saveRecording(); renderSavedAnimations();
 });
-$('#animation-name').addEventListener('input', () => { saveRecording(); animationExchange.requestUpdate(); });
+$('#animation-name').addEventListener('input', () => { saveRecording(); $('#new-recording').hidden = !animation.length && !$('#animation-name').value; animationExchange.requestUpdate(); });
 
 function validHolds() {
   return Array.from(document.querySelectorAll('#animation-list input')).every(input => input.reportValidity());
@@ -441,7 +442,7 @@ function renderPlaybackControls() {
   play.disabled = !writer || !animation.length || animationTimer !== null;
   play.textContent = running ? 'Stop robot playback' : 'Play on robot';
   for (const id of ['apply', 'read-pose', 'live-control']) $(`#${id}`).disabled = !writer || running;
-  $('#speed').disabled = running;
+  $('#speed').disabled = running || animationTimer !== null;
 }
 
 function renderAnimation() {
@@ -458,7 +459,9 @@ function renderAnimation() {
   $('#update-step').textContent = selectedStep === null ? 'Update step' : `Update #${selectedStep + 1}`;
   $('#capture-context').textContent = selectedStep === null ? 'Capture appends a new step' : `Step ${selectedStep + 1} selected · Capture appends, Update replaces`;
   $('#new-recording').disabled = playing;
+  $('#new-recording').hidden = !animation.length && !$('#animation-name').value;
   $('#undo-recording').disabled = playing || !recordingHistory.length;
+  $('#undo-recording').hidden = !recordingHistory.length;
   $('#loop-animation').disabled = playing;
   document.querySelectorAll('#pose-list .add-to-animation').forEach(button => { button.disabled = playing; });
   $('#animation-list').replaceChildren(...animation.map((step, index) => {
@@ -505,10 +508,25 @@ function renderAnimation() {
     hold.addEventListener('focus', checkpointRecording);
     hold.addEventListener('input', () => {
       step.hold = hold.valueAsNumber;
-      saveRecording(); $('#undo-recording').disabled = false;
+      saveRecording(); $('#undo-recording').disabled = false; $('#undo-recording').hidden = false;
       animationExchange.requestUpdate();
     });
     label.append(hold);
+    const speedLabel = document.createElement('label'); speedLabel.className = 'speed-row'; speedLabel.textContent = 'Speed (°/s)';
+    const speed = document.createElement('input'); speed.type = 'number'; speed.min = '1'; speed.max = '1000'; speed.step = '1';
+    speed.placeholder = 'Default'; speed.title = 'Speed moving into this step. Blank uses the main speed.';
+    speed.disabled = playing; speed.required = step.speed === null;
+    speed.value = Number.isFinite(step.speed) ? step.speed : '';
+    speed.setAttribute('aria-label', `Speed in degrees per second for step ${index + 1}`);
+    speed.addEventListener('focus', checkpointRecording);
+    speed.addEventListener('input', () => {
+      step.speed = speed.value === '' && !speed.validity.badInput ? undefined : Number.isFinite(speed.valueAsNumber) ? speed.valueAsNumber : null;
+      speed.required = step.speed === null;
+      saveRecording(); $('#undo-recording').disabled = false; $('#undo-recording').hidden = false;
+      animationExchange.requestUpdate();
+    });
+    speedLabel.append(speed);
+    const settings = document.createElement('div'); settings.className = 'step-settings'; settings.append(label, speedLabel);
     const remove = document.createElement('button');
     remove.className = 'text-button';
     remove.textContent = 'Remove';
@@ -520,7 +538,7 @@ function renderAnimation() {
       recordingChanged();
     });
     actions.append(remove);
-    row.append(header, label, actions);
+    row.append(header, settings, actions);
     return row;
   }));
 }
@@ -530,6 +548,7 @@ function finishRobotAnimation(message) {
   const playback = robotPlayback;
   robotPlayback = null;
   playback.wake?.();
+  if (writer && playback.defaultSpeed !== undefined) enqueue('speed', `V ${playback.defaultSpeed}`);
   $('#animation-status').hidden = true;
   renderAnimation();
   renderPower();
@@ -570,14 +589,25 @@ $('#play-robot-animation').addEventListener('click', async () => {
     }
 
     const speedInput = $('#speed');
-    const speed = clamp(Number(speedInput.value) || Number(speedInput.defaultValue), 1, 1000);
-    const degreesPerMs = speed / 1000;
+    const defaultSpeed = clamp(Number(speedInput.value) || Number(speedInput.defaultValue), 1, 1000);
+    playback.defaultSpeed = defaultSpeed;
+    let degreesPerMs = defaultSpeed / 1000;
     const moves = robotTargets.map(target => ({ from: target, target, start: performance.now() }));
-    await write(`V ${speed}`);
     let index = 0;
     while (active() && index < steps.length) {
       const pose = steps[index];
       status.textContent = `Sending ${pose.name} to robot (${index + 1}/${steps.length})`;
+      await write(`V ${pose.speed ?? defaultSpeed}`);
+      if (!active()) return;
+      // Rebase unfinished moves at the previous speed before switching rates.
+      // This also handles negative holds that interrupt the preceding step.
+      const changedAt = performance.now();
+      for (const move of moves) {
+        const travelled = Math.max(0, changedAt - move.start) * degreesPerMs;
+        move.from += clamp(move.target - move.from, -travelled, travelled);
+        move.start = changedAt;
+      }
+      degreesPerMs = (pose.speed ?? defaultSpeed) / 1000;
       for (const [i, channel] of channels.entries()) {
         const move = moves[i];
         const travelled = Math.max(0, performance.now() - move.start) * degreesPerMs;
@@ -610,6 +640,7 @@ function stopAnimation() {
   clearTimeout(animationTimer);
   animationTimer = null;
   $('#animation-status').hidden = true;
+  sim.setSpeed(Number($('#speed').value));
   sim.setPose(draft);
   renderAnimation();
 }
@@ -646,6 +677,7 @@ $('#play-animation').addEventListener('click', () => {
       stopAnimation();
       return;
     }
+    sim.setSpeed(pose.speed ?? Number($('#speed').value));
     sim.setPose(pose.deg);
     index += 1;
     status.textContent = `Moving to ${pose.name} (${index}/${steps.length})`;
@@ -695,7 +727,7 @@ function parsePoseText(text) {
 }
 
 function animationCode({ name, steps }) {
-  return [`Animation: ${name.replace(/[\r\n]/g, ' ')}`, ...steps.map(step => `${step.hold}s ${poseCode(step)}`)].join('\n');
+  return [`Animation: ${name.replace(/[\r\n]/g, ' ')}`, ...steps.map(step => `${step.hold}s ${step.speed === undefined ? '' : `speed=${step.speed} `}${poseCode(step)}`)].join('\n');
 }
 
 function parseAnimationText(text) {
@@ -712,13 +744,15 @@ function parseAnimationText(text) {
       continue;
     }
     if (!current) throw new Error(`Line ${lineNumber} needs an “Animation: name” heading before any steps.`);
-    const step = line.match(/^(\S+)s\s+(\{.*)$/i);
+    const step = line.match(/^(\S+)s\s+(?:speed=(\S+)\s+)?(\{.*)$/i);
     if (!step || !numberText.test(step[1])) throw new Error(`Line ${lineNumber} needs a hold time before the pose, such as 1s.`);
     const hold = Number(step[1]);
     if (!Number.isFinite(hold) || Math.abs(hold) > 3600 || Math.abs(hold * 10 - Math.round(hold * 10)) > 1e-9) {
       throw new Error(`Line ${lineNumber}: hold time must be from −3600s to 3600s in 0.1s increments.`);
     }
-    current.steps.push({ ...parsePoseLine(step[2], lineNumber, `Step ${current.steps.length + 1}`), hold });
+    const speed = step[2] === undefined ? undefined : Number(step[2]);
+    if (speed !== undefined && (!Number.isInteger(speed) || speed < 1 || speed > 1000)) throw new Error(`Line ${lineNumber}: speed must be an integer from 1 to 1000 °/s.`);
+    current.steps.push({ ...parsePoseLine(step[3], lineNumber, `Step ${current.steps.length + 1}`), hold, ...(speed === undefined ? {} : { speed }) });
   }
   if (!current) throw new Error('Paste at least one animation.');
   if (!current.steps.length) throw new Error(`Animation “${current.name}” needs at least one step.`);
@@ -763,10 +797,10 @@ animationExchange.previewItems = text => {
     name: item.name,
     steps: item.steps.map(step => {
       const pose = poses.find(p => p.name === step.name && p.deg.every((v, i) => v === step.deg[i]));
-      return pose ? { ...pose, poseId: pose.id, hold: step.hold } : captureStep(step.deg, step.name, step.hold);
+      return pose ? { ...pose, poseId: pose.id, hold: step.hold, speed: step.speed } : captureStep(step.deg, step.name, step.hold, step.speed);
     })
   }));
-  const signature = item => JSON.stringify([item.name, resolveSteps(item.steps).map(step => [step.name, step.deg, step.hold])]);
+  const signature = item => JSON.stringify([item.name, resolveSteps(item.steps).map(step => [step.name, step.deg, step.hold, step.speed ?? null])]);
   return previewImport(imported, savedAnimations, signature);
 };
 animationExchange.saveItems = additions => {

@@ -108,7 +108,7 @@ class PoseExchange extends LitElement {
             ${preview.additions.map(item => animations ? html`
               <li><strong>${item.name}</strong>
                 <ol>
-                  ${item.steps.map(step => html`<li>${step.name} · ${step.hold}s · ${step.deg.join(', ')}</li>`)}
+                  ${item.steps.map(step => html`<li>${step.name} · ${step.hold}s${step.speed === undefined ? '' : ` · ${step.speed}°/s`} · ${step.deg.join(', ')}</li>`)}
                 </ol>
               </li>
             ` : html`<li><strong>${item.name}</strong> · ${item.deg.join(', ')}</li>`)}

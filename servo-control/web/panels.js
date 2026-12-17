@@ -286,6 +286,10 @@ class AnimationPanel extends WorkspacePanel {
       <section class="panel poses-panel" id="animation-panel">
         <div class="section-title">
           <h2>Animation</h2>
+          <div class="recording-tools">
+            <button id="undo-recording" class="text-button" title="Undo the last recording edit" disabled hidden>Undo</button>
+            <button id="new-recording" class="text-button" title="Start a new animation" hidden>New</button>
+          </div>
         </div>
         <div class="animation-actions">
           <button id="play-animation" class="button secondary" disabled>
@@ -299,17 +303,7 @@ class AnimationPanel extends WorkspacePanel {
             <span class="toggle"></span> Loop
           </label>
         </div>
-        <p class="microcopy recording-help">Adjust joints → Capture step → repeat. Captures editor targets, not measured robot positions.</p>
-        <div class="recording-tools">
-          <span id="recording-status" role="status" class="microcopy">Draft auto-saves in this browser</span>
-          <button id="new-recording" class="text-button">New</button>
-          <button id="undo-recording" class="text-button" disabled>Undo</button>
-        </div>
-        <details class="recording-recovery">
-          <summary>Robot fell? Resume safely</summary>
-          <p class="microcopy">Use Servos off and support the robot. Reset the simulation or reconnect without clearing steps. Edit a step to load it with live control off, then explicitly Apply current pose when ready. With servos off, actual joint positions are unknown.</p>
-          <p class="microcopy">Drafts survive refresh on this browser and URL. Save or export for a separate backup. Undo lasts until refresh.</p>
-        </details>
+        <p id="recording-status" role="status" class="microcopy exchange-error" hidden></p>
         <p id="animation-status" class="microcopy" role="status" hidden></p>
         <div class="save-row">
           <input
@@ -328,7 +322,7 @@ class AnimationPanel extends WorkspacePanel {
         >
           <biped-animation-exchange></biped-animation-exchange>
           <p id="empty-animation" class="microcopy">
-            Adjust the joints, then click Capture step in the pose editor. No pose name needed.
+            No steps captured yet.
           </p>
           <ol id="animation-list" class="pose-list"></ol>
           <div id="saved-animations" class="pose-list" aria-label="Saved animations"></div>
