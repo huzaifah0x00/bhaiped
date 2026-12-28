@@ -4,6 +4,7 @@
 
 #ifdef ARDUINO_ARCH_ESP32
 #include <NimBLEDevice.h>
+#include "gait.h"
 #include <mutex>
 #ifdef BIPED_OTA
 #include <ArduinoOTA.h>
@@ -32,6 +33,9 @@ const char SERVICE_UUID[] = "4f994a00-0900-4e16-91e2-1dd106e5f87d";
 const char COMMAND_UUID[] = "4f994a01-0900-4e16-91e2-1dd106e5f87d";
 const char STATE_UUID[] = "4f994a02-0900-4e16-91e2-1dd106e5f87d";
 std::mutex servoMutex;
+const char GAIT_UUID[] = "4f994a03-0900-4e16-91e2-1dd106e5f87d";
+const uint8_t joints[] = {0, 1, 2, 3, 8, 9, 10, 11};
+Gait gait;
 
 #ifdef BIPED_OTA
 void startOta()
@@ -120,8 +124,19 @@ String readState()
   return state;
 }
 
+void stopGait()
+{
+  // Also freeze an in-progress ramp to the start pose.
+  if (gait.busy())
+    for (auto ch : joints) target[ch] = current[ch];
+  gait.state = Gait::Idle;
+}
+
 void handleLine(const char *line)
 {
+  // A release always wins, including while a gait is queued.
+  if (gait.busy() && line[0] != 'O') return;
+  if (line[0] == 'O') stopGait();
   int ch;
   float v;
   char extra;
@@ -165,6 +180,47 @@ class ServoCallbacks : public NimBLECharacteristicCallbacks
   }
 };
 
+bool inStartPose()
+{
+  for (int i = 0; i < 8; ++i)
+  {
+    const int ch = joints[i];
+    const float angle = Gait::stance(i) / 100.f;
+    if (!enabled[ch] || target[ch] != angle || current[ch] != angle) return false;
+  }
+  return true;
+}
+
+class GaitCallbacks : public NimBLECharacteristicCallbacks
+{
+  void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &info) override
+  {
+    const auto data = characteristic->getValue();
+    const std::lock_guard<std::mutex> lock(servoMutex);
+    if (data.size() == 1 && data[0] == 0) { stopGait(); return; }
+    // Distinct opcodes keep old upload packets from starting a gait.
+    if (data.size() != 3 || data[0] < 0x10 || data[0] > 0x12) return;
+    if (!gait.start(data[0] - 0x10, data[1] | (uint16_t(data[2]) << 8), info.getConnHandle())) return;
+    for (int i = 0; i < 8; ++i) moveTo(joints[i], Gait::stance(i) / 100.f);
+    updateLed();
+  }
+  void onRead(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override
+  {
+    const std::lock_guard<std::mutex> lock(servoMutex);
+    uint8_t status[] = {2, gait.state};
+    characteristic->setValue(status, sizeof(status));
+  }
+};
+
+class ConnectionCallbacks : public NimBLEServerCallbacks
+{
+  void onDisconnect(NimBLEServer *, NimBLEConnInfo &info, int) override
+  {
+    const std::lock_guard<std::mutex> lock(servoMutex);
+    if (gait.owner == info.getConnHandle()) stopGait();
+  }
+};
+
 void startBle()
 {
   NimBLEDevice::setSecurityAuth(true, true, true);
@@ -173,8 +229,13 @@ void startBle()
 
   static ServoCallbacks callbacks;
   auto *server = NimBLEDevice::createServer();
+  static ConnectionCallbacks connections;
+  static GaitCallbacks gaitCallbacks;
+  server->setCallbacks(&connections, false);
   server->advertiseOnDisconnect(true);
   auto *service = server->createService(SERVICE_UUID);
+  service->createCharacteristic(GAIT_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_AUTHEN |
+                               NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 19)->setCallbacks(&gaitCallbacks);
   service->createCharacteristic(COMMAND_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 31)->setCallbacks(&callbacks);
   service->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_AUTHEN, 256)->setCallbacks(&callbacks);
   auto *advertising = NimBLEDevice::getAdvertising();
@@ -195,17 +256,37 @@ void startWireless()
 }
 #endif
 
-void tick()
+void tick(uint32_t &lastTick)
 {
 #ifdef ARDUINO_ARCH_ESP32
   const std::lock_guard<std::mutex> lock(servoMutex);
+  if (gait.state == Gait::Preparing && inStartPose()) gait.atStance(micros());
+  if (gait.state == Gait::Playing)
+  {
+    const auto *frame = gait.tick(micros());
+    if (frame)
+      for (int i = 0; i < 8; ++i)
+      {
+        const int ch = joints[i];
+        current[ch] = target[ch] = frame->angle[i] / 100.f;
+        output(ch);
+      }
+    lastTick = millis();
+    return;
+  }
 #endif
-  float step = speedDps * TICK_MS / 1000.0f;
+  if (millis() - lastTick < TICK_MS) return;
+  lastTick = millis();
   for (uint8_t ch = 0; ch < NUM_CH; ch++)
   {
     if (!enabled[ch] || current[ch] == target[ch])
       continue;
+    float step = speedDps * TICK_MS / 1000.0f;
     float diff = target[ch] - current[ch];
+#ifdef ARDUINO_ARCH_ESP32
+    if (gait.state == Gait::Preparing && (ch < 4 || (ch >= 8 && ch < 12)))
+      step = 30.f * TICK_MS / 1000.0f;
+#endif
     current[ch] = (fabsf(diff) <= step) ? target[ch] : current[ch] + (diff > 0 ? step : -step);
     output(ch);
   }
@@ -237,11 +318,7 @@ void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
 #if defined(ARDUINO_ARCH_ESP32) && defined(BIPED_OTA)
     ArduinoOTA.handle();
 #endif
-    if (millis() - lastTick >= TICK_MS)
-    {
-      lastTick = millis();
-      tick();
-    }
+    tick(lastTick);
     delay(1); // let the idle task run
   }
 }

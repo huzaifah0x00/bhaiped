@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bhai-ped · v7 replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171e;color:#eff5f7;font:16px system-ui,sans-serif}
+main{max-width:1024px;margin:2rem auto;padding:0 1.3rem}header,nav,.controls,.numbers{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+header{justify-content:space-between}h1{font-size:1.55rem;letter-spacing:-.04em;margin:.5rem 0}header span,small{color:#aabdc8}
+nav{margin:1rem 0}button{font:inherit;font-size:.93rem;background:#1d2c3a;color:inherit;border:1px solid #344654;padding:.52rem .8rem;border-radius:6px;cursor:pointer}
+button:hover{border-color:#91ede1}button[aria-pressed=true]{color:#112b29;background:#7be2d4;border-color:#7be2d4;font-weight:600}
+video{width:100%;aspect-ratio:16/9;display:block;background:#070a0d;border-radius:8px}
+.controls{margin:1rem 0}.controls small{margin-right:.4rem}.numbers{border-block:1px solid #344654;padding:1rem 0;margin-top:1.3rem;gap:1rem}
+.numbers div{flex:1;min-width:130px}.numbers b{font-size:1.5rem;display:block;font-variant-numeric:tabular-nums}
+p{line-height:1.5;color:#b9c9d2;max-width:85ch}a{color:#81e5d7}#note{color:#f4d197}
+</style>
+<main>
+<header><h1>Bhai-ped &nbsp; / &nbsp; Locomotion</h1><span>v7 · MuJoCo simulation · 50 Hz</span></header>
+<nav id="gaits" aria-label="Gait"></nav>
+<video id="film" src="rapid.mp4" muted controls playsinline loop preload="auto"></video>
+<div class="controls">
+<small>Playback</small><span id="rates"></span>
+<button id="prev" title="Left arrow">−1 frame</button><button id="next" title="Right arrow">+1 frame</button>
+</div>
+<section class="numbers" id="metrics" aria-live="polite"></section>
+<p id="note"></p>
+<p>The green and amber strips track left and right floor contact. A gap between alternating strips indicates flight. Each replay shows ten simulated seconds. The video itself is encoded at half speed. Use the buttons above for speed relative to real time.</p>
+<p>Randomized trials vary strength, mass, grip, command delay and slew. Full passes require a straight run with sustained alternating flights, clearance and limited slip. The walk uses a separate walking test on the original model.</p>
+<p><a id="data" href="rapid.json">Initial audit</a> &nbsp; · &nbsp; <a href="comparison.csv">Matched tests</a> &nbsp; · &nbsp; <a href="sweep.csv">Speed sweep</a></p>
+</main>
+<script>
+const choices = [
+ ["rapid","Fast run",0.466,6.1,"49/50","30/50","Best repeatable speed here. In 30 seconds this gait covered 13.96 m with 20.1 cm peak drift."],
+ ["pace","Straight run",0.412,4.1,"47/50","37/50","For a straighter line over time, this gait covered 12.50 m in 30 seconds with 4.1 cm peak drift."],
+ ["record","Speed record",0.553,5.0,"2/50","1/50","Experimental. This gait covered 16.92 m in 30 seconds on the nominal model and failed most randomized trials."],
+ ["tempo","Steady run",0.373,4.4,"46/50","38/50","The 400°/s motor model with commands limited to 240°/s. Peak drift was 6.2 cm over 30 seconds."],
+ ["endurance","Lower power",0.348,10.9,"50/50","33/50","The 315°/s motor model with commands limited to 240°/s. All randomized trials finished."],
+ ["fastwalk","Walk",0.315,5.7,"19/20","16/20","Original motor model. No flight, 45 support switches and around 20° of knee bend."]
+]
+const film=document.querySelector('#film')
+let rate=.5
+function group(id,rows,initial,changed){
+ const parent=document.getElementById(id)
+ rows.forEach(([value,label])=>{
+  const b=document.createElement('button')
+  b.textContent=label
+  b.setAttribute('aria-pressed',String(value===initial))
+  b.onclick=()=>{
+   for(const other of parent.children)other.setAttribute('aria-pressed',String(b===other))
+   changed(value)
+  }
+  parent.append(b,document.createTextNode(' '))
+ })
+}
+function show(name){
+ const [key,label,speed,drift,finished,passed,note]=choices.find(row=>row[0]===name)
+ const playing=!film.paused
+ if(film.getAttribute('src')!==key+'.mp4')film.src=key+'.mp4'
+ film.playbackRate=rate*2
+ if(playing)film.play().catch(()=>{})
+ document.getElementById('data').href=key+'.json'
+ document.getElementById('note').textContent=note
+ document.getElementById('metrics').innerHTML=[['Forward speed',speed.toFixed(3)+' m/s'],['Peak drift',drift.toFixed(1)+' cm'],['Finished',finished],['Full passes',passed]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+}
+group('gaits',choices,'rapid',show)
+group('rates',[.1,.25,.5,1].map(r=>[r,r+'×']),.5,r=>{rate=r;film.playbackRate=2*r})
+film.onloadedmetadata=()=>film.playbackRate=2*rate
+function step(n){film.pause();film.currentTime=Math.max(0,Math.min(film.duration-.04,(Math.round(film.currentTime*25)+n)/25))}
+document.getElementById('prev').onclick=()=>step(-1)
+document.getElementById('next').onclick=()=>step(1)
+document.onkeydown=e=>{
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+}
+show('rapid')
+</script>
+</html>

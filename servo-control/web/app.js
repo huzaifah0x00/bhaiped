@@ -1,4 +1,5 @@
 import { Simulator } from './simulator.js';
+import { gaitControls } from './gait-controls.js';
 import { linkedPresets, linkedNudge } from './motion.js';
 import { captureStep, resolveStep, copyStep, restoreRecording } from './recording.js';
 
@@ -11,6 +12,7 @@ const animationKey = 'bhaiped-animations';
 const poseExchange = $('biped-pose-exchange');
 const animationExchange = $('biped-animation-exchange');
 const SERVICE = '4f994a00-0900-4e16-91e2-1dd106e5f87d', COMMAND = '4f994a01-0900-4e16-91e2-1dd106e5f87d', STATE = '4f994a02-0900-4e16-91e2-1dd106e5f87d';
+const GAIT = '4f994a03-0900-4e16-91e2-1dd106e5f87d';
 let draft = Array(8).fill(0), leg = 'left', selected = 0;
 const jointLimits = channels.map(ch => ch === 9 ? [-45, 90] : [-90, 90]);
 let limits = jointLimits;
@@ -79,6 +81,7 @@ $('#linked-preset').addEventListener('change', event => {
 $('#linked-mode').addEventListener('change', renderEditor);
 renderLinked();
 function nudge(delta) {
+  if (gait.locked()) return;
   if ($('#linked-mode').checked) { applyLinked([...linked], delta); return; }
   const indices = selectedIndices();
   if (indices.length === 2) {
@@ -178,6 +181,7 @@ function setConnected(connected) {
 function disconnected() { disconnect(); }
 function disconnect(error) {
   const previous = device; device = writer = stateReader = null; pending.clear(); setLive(false); powered.fill(false); robotTargets = null;
+  gait.connect(null, false);
   finishRobotAnimation();
   if (previous) { previous.removeEventListener('gattserverdisconnected', disconnected); if (previous.gatt.connected) previous.gatt.disconnect(); }
   setConnected(false); if (error) notice(`Robot disconnected: ${error.message}`);
@@ -191,9 +195,18 @@ $('#connect').addEventListener('click', async () => {
     device = selectedDevice; device.addEventListener('gattserverdisconnected', disconnected);
     const server = await device.gatt.connect(), service = await server.getPrimaryService(SERVICE);
     const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
+    let gaitChannel = await service.getCharacteristic(GAIT).catch(error => {
+      if (error.name !== 'NotFoundError') throw error;
+      return null;
+    });
+    if (gaitChannel) {
+      const version = await gaitChannel.readValue();
+      if (version.byteLength !== 2 || version.getUint8(0) !== 2) gaitChannel = null;
+    }
     const value = await state.readValue();
     if (device !== selectedDevice) return;
     recordState(parseState(new TextDecoder().decode(value))); writer = command; stateReader = state; setConnected(true); setLive(false);
+    gait.connect(gaitChannel, true);
     notice('Connected. Draft is unchanged; live control is off.');
   } catch (error) { if (error.name !== 'NotFoundError') { disconnect(error); } }
   finally { $('#connect').disabled = false; }
@@ -210,12 +223,12 @@ $('#read-pose').addEventListener('click', async () => {
   const reader = stateReader;
   try {
     const state = await withRobotIo(() => reader.readValue());
-    if (reader !== stateReader || robotPlayback) return;
+    if (reader !== stateReader || robotPlayback || gait.locked()) return;
     recordState(parseState(new TextDecoder().decode(state))); stopAnimation(); draft = robotTargets.slice(); sim.setPose(draft); renderEditor(); saveRecording(); notice('Loaded robot target angles into draft');
   }
   catch (error) { notice(`Could not read robot: ${error.message}`); }
 });
-$('#all-off').addEventListener('click', () => { if (!writer) return; finishRobotAnimation(); setLive(false); pending.clear(); enqueue('off', 'O'); powered.fill(false); renderPower(); notice('All servos off'); });
+$('#all-off').addEventListener('click', () => { if (!writer) return; gait.release(); finishRobotAnimation(); setLive(false); pending.clear(); enqueue('off', 'O'); powered.fill(false); renderPower(); notice('Servos off requested'); });
 $('#speed').addEventListener('change', event => { const input = event.target; const speed = clamp(Number(input.value) || Number(input.defaultValue), 1, 1000); input.value = speed; sim.setSpeed(speed); if (writer) enqueue('speed', `V ${speed}`); });
 function renderPower() {
   $('#power-list').replaceChildren(...channels.map((ch, i) => {
@@ -437,6 +450,7 @@ function validHolds() {
 }
 
 function renderPlaybackControls() {
+  gait.render();
   const running = Boolean(robotPlayback);
   const play = $('#play-robot-animation');
   play.disabled = !writer || !animation.length || animationTimer !== null;
@@ -893,4 +907,25 @@ function renderTorque(values) {
   if (performance.now() - lastTorqueRender < 200) return; lastTorqueRender = performance.now();
   $('#torque-grid').replaceChildren(...values.map((item, i) => { const el = document.createElement('div'); el.className = 'torque-item'; el.append(document.createTextNode(jointLabels[i])); const strong = document.createElement('strong'); strong.textContent = `${item.applied.toFixed(2)} / ${item.limit.toFixed(2)} N·m · ${(item.ratio * 100).toFixed(0)}%`; el.append(strong); return el; }));
 }
+const gait = gaitControls({
+  sim, io: withRobotIo, disconnect,
+  otherPlayback: () => robotPlayback !== null || animationTimer !== null,
+  disableLive: () => setLive(false),
+  loadDraft(values) {
+    if (live) setLive(false);
+    draft = values;
+    sim.setPose(draft);
+    if (sim.model) sim.reset();
+    renderEditor();
+    saveRecording();
+    notice('Loaded into the editor. Live control is off.');
+  },
+  async readRobot() {
+    await flushing;
+    const reader = stateReader;
+    const data = await withRobotIo(() => reader.readValue());
+    if (reader !== stateReader) throw Error('Robot disconnected');
+    recordState(parseState(new TextDecoder().decode(data)));
+  }
+});
 renderEditor(); renderPoses(); renderAnimation(); renderSavedAnimations(); setConnected(false);

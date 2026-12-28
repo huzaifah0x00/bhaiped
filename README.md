@@ -54,4 +54,6 @@ The script builds, uploads, and restores your Wi-Fi. For the first upgrade from 
 
 ## Desktop simulation
 
+For live FlashSAC training, checkpoints and policy playback, see [the biped RL guide](rl/README.md).
+
 From `firmware/`, run `sim/run.sh` for kinematics or `sim/run.sh physics` to replay firmware commands in MuJoCo. Install `g++` and `uv`. See the [simulator guide](firmware/sim/README.md) for manual controls and experiments.

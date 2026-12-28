@@ -71,6 +71,46 @@ class SimulationPanel extends WorkspacePanel {
             </label>
           </div>
         </div>
+        <section class="gait-panel" aria-label="Gait playback">
+          <div class="section-title">
+            <h2>Play on robot</h2>
+            <label class="gait-duration">Duration
+              <select id="gait-duration">
+                <option value="25">0.5 s</option><option value="50" selected>1 s</option><option value="100">2 s</option>
+                <option value="250">5 s</option><option value="500">10 s</option>
+              </select>
+            </label>
+          </div>
+          <div class="gait-buttons">
+            <button class="button primary" data-gait="walk" disabled>Walk</button>
+            <button class="button primary" data-gait="pace" disabled>Pace</button>
+            <button class="button primary" data-gait="rapid" disabled>Rapid</button>
+            <button class="button danger" id="gait-cancel" disabled>Stop &amp; hold</button>
+          </div>
+          <p class="microcopy">Keep the robot supported. Each gait turns on the legs and moves to the start pose first.</p>
+          <p id="gait-status" role="status">Connect the robot to play a gait.</p>
+          <details id="gait-tools">
+            <summary>Preview in simulator</summary>
+            <div class="gait-settings">
+              <label>Gait<select id="gait-name">
+                <option value="walk">Walk</option><option value="pace">Pace</option><option value="rapid">Rapid</option>
+              </select></label>
+              <label>Amplitude<select id="gait-amplitude">
+                <option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option>
+              </select></label>
+              <label>Tempo<select id="gait-tempo">
+                <option value="1">1×</option><option value=".75">0.75×</option><option value=".5">0.5×</option>
+              </select></label>
+            </div>
+            <div class="gait-row">
+              <button id="gait-preview" class="button secondary" disabled>Preview gait</button>
+              <input id="gait-frame" aria-label="Gait frame" type="range" min="0" value="0" max="50">
+              <output id="gait-time" for="gait-frame"></output>
+              <button id="gait-load" class="button secondary">Load frame</button>
+            </div>
+            <div id="gait-angles" title="Hip roll, hip pitch, knee, ankle roll"></div>
+          </details>
+        </section>
         <div id="torque-panel" class="torque-panel" hidden>
           <div class="section-title">
             <div>

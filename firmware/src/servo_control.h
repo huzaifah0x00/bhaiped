@@ -12,6 +12,10 @@
 //   O              switch all channels off
 //   V <deg/s>      speed limit for moves
 // The state characteristic reads T <target0..15>;<on0..15>;<offset0..15>.
+//
+// Gait characteristic 4f994a03 accepts 0 to stop and hold, or an opcode
+// (0x10 Walk, 0x11 Pace, 0x12 Rapid) followed by a little-endian u16
+// frame count (1..500). Reads return two bytes, version 2 and Gait::State.
 #pragma once
 
 #include <Adafruit_PWMServoDriver.h>

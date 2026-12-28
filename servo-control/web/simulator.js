@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import loadMujoco from '@mujoco/mujoco';
 import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
+import { stance, pulseAngle } from './gait.js';
 
 const NAMES = ['LEFT_HIP_ROLL', 'LEFT_HIP', 'LEFT_KNEE', 'LEFT_ANKLE', 'RIGHT_HIP_ROLL', 'RIGHT_HIP', 'RIGHT_KNEE', 'RIGHT_ANKLE'];
 const SIGNS = [1, 1, 1, 1, -1, -1, -1, -1];
@@ -63,6 +64,7 @@ export class Simulator {
     this.loadScene(false); this.resize(); this.frameId = requestAnimationFrame(this.frame);
   }
   loadScene(supported) {
+    this.endGait();
     this.supported = supported;
     if (this.robot) { this.scene.remove(this.robot); this.robot.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
     this.data?.delete(); this.model?.delete();
@@ -98,7 +100,47 @@ export class Simulator {
     this.qadr = NAMES.map((_, a) => m.jnt_qposadr[m.actuator_trnid[a * 2]]);
     this.reset(); this.resetCamera();
   }
-  setPose(values) { this.targets = values.slice(); }
+  setPose(values) { this.endGait(); this.targets = values.slice(); }
+  previewGait(frames, motor, onFrame) {
+    this.endGait();
+    const saved = this.targets;
+    this.targets = stance.map(v => v / 100);
+    this.reset();
+    const { model: m, data: d } = this;
+    // Reproduce the training reset: settle on the floor, then start at rest.
+    for (let i = 0; i < Math.round(.5 / this.timestep); i++) this.mj.mj_step(m, d);
+    d.qvel.fill(0);
+    d.qacc_warmstart.fill(0);
+    this.mj.mj_forward(m, d);
+    this.gait = { saved, frames, motor, onFrame, step: 0, steps: Math.round(.02 / this.timestep),
+      limits: m.actuator_forcerange.slice(), vx: m.jnt_dofadr[m.actuator_trnid[0]] };
+    this.last = 0;
+  }
+  endGait() {
+    if (!this.gait) return;
+    const { saved, limits } = this.gait;
+    this.gait = null;
+    this.model.actuator_forcerange.set(limits);
+    this.targets = saved;
+    this.resetCamera();
+    this.reset();
+  }
+  stepGait() {
+    const g = this.gait, m = this.model, d = this.data;
+    const i = Math.floor(g.step / g.steps);
+    if (i === g.frames.length) return; // Freeze at the end for inspection.
+    if (g.step % g.steps === 0) {
+      this.driven = g.frames[i].map(v => v / 100);
+      this.driven.forEach((v, j) => { d.ctrl[j] = pulseAngle(v, j) * SIGNS[j] * toRad; });
+    }
+    for (let j = 0; j < 8; ++j) {
+      const ratio = THREE.MathUtils.clamp(d.qvel[g.vx + j] / (g.motor * toRad), -1, 1);
+      m.actuator_forcerange[2*j] = g.limits[2*j] * (1 + Math.min(0, ratio));
+      m.actuator_forcerange[2*j+1] = g.limits[2*j+1] * (1 - Math.max(0, ratio));
+    }
+    this.mj.mj_step(m, d);
+    if (++g.step % g.steps === 0) g.onFrame(i + 1);
+  }
   remainingMoveSeconds() {
     return Math.max(...this.targets.map((target, i) => Math.abs(target - this.driven[i]))) / this.speed;
   }
@@ -151,6 +193,11 @@ export class Simulator {
     this.accumulator += dt;
     const step = this.timestep;
     while (this.accumulator >= step) {
+      if (this.gait) {
+        this.stepGait();
+        this.accumulator -= step;
+        continue;
+      }
       const maxMove = this.speed * step;
       this.driven = this.driven.map((v, i) => {
         const delta = this.targets[i] - v;
@@ -158,6 +205,11 @@ export class Simulator {
       });
       this.driven.forEach((v, i) => { this.data.ctrl[i] = v * SIGNS[i] * toRad; });
       this.mj.mj_step(this.model, this.data); this.accumulator -= step;
+    }
+    if (this.gait && !this.supported) {
+      const delta = new THREE.Vector3(this.data.qpos[0] - this.controls.target.x, this.data.qpos[1] - this.controls.target.y, 0);
+      this.controls.target.add(delta);
+      this.camera.position.add(delta);
     }
     this.updateVisuals(); this.controls.update(); this.renderer.render(this.scene, this.camera);
     this.frameId = requestAnimationFrame(this.frame);

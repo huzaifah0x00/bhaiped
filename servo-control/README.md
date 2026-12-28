@@ -17,6 +17,16 @@ Use the joint selector, +/- buttons or up/down keys to adjust a pose; hold Shift
 
 Open **Share or import poses** in Saved poses. Choose all saved poses or the current pose, then click **Copy shown text** or select the export text manually. Paste incoming text into **Paste poses to preview**. The preview shows each pose that will be added and reports duplicates or invalid lines. Click **Add to library** to save the previewed poses. Each line uses the format `{0, 0, 0, 0, 0, 0, 0, 0}, // Pose name`. The angle order is hip roll, hip pitch, knee, ankle roll, first for the left leg and then for the right. Use **Add** beside a saved pose to put it in the animation.
 
+### Play a built-in gait
+
+Keep the robot supported. Connect and press **Walk**, **Pace** or **Rapid** under the simulator. Start with Walk at the default 1 second. Each button enables all eight leg servos, moves to the start pose, waits 0.75 seconds and plays once. A previously unpowered servo receives its start position immediately. The robot has no position feedback or fall detection.
+
+**Stop & hold** freezes the commanded pose, including during setup. A delayed frame extends playback, with at least 20 ms between commands. Completion or a detected disconnect holds position. **Servos off** releases the joints. Wireless stops can be delayed.
+
+The ESP32 stores ten seconds of each gait at 50 Hz. Duration selects how much to play. **Preview in simulator** lets you try different amplitudes and tempos in MuJoCo only. **Load frame** copies a pose to the editor with live control off.
+
+The web app and firmware build both use `servo-control/web/gaits.json`. To replace the recordings, run `gpu-python export_gaits.py` from `rl/` and flash the rebuilt firmware once.
+
 ### Capture an animation
 
 **2026-12-17:** Adjust joints and click **Capture step** in the pose editor; repeat without naming or saving individual poses. Captures store editor target angles, not measured robot positions, and default to zero hold. Existing speed-based playback is unchanged.

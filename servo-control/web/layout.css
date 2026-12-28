@@ -14,6 +14,23 @@
 .view-panel { grid-area: simulation; display: flex; flex-direction: column; overflow: auto; }
 .view-head, .view-footer, .torque-panel { padding: 8px 12px; }
 .view-footer { flex-wrap: wrap; gap: 8px; }
+.gait-panel { padding: 10px 12px; border-top: 1px solid var(--line); }
+.gait-buttons, .gait-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.gait-buttons { grid-template-columns: repeat(3, 1fr) auto; }
+.gait-buttons .button { min-height: 34px; }
+#gait-tools summary { cursor: pointer; margin-top: 8px; font-size: 12px; color: #456250; }
+.gait-duration, .gait-settings label { color: #52695b; font: 600 11px system-ui; }
+.gait-settings select { display: block; width: 100%; margin-top: 3px; }
+.gait-panel select { padding: 5px; font: 600 12px system-ui; color: var(--ink); background: #f8faf7; border: 1px solid #dce6de; border-radius: 4px; }
+.gait-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 9px 0; }
+.gait-row input { flex: 1; min-width: 45px; width: 60px; accent-color: var(--green); }
+.gait-row output { font-size: 12px; font-variant-numeric: tabular-nums; }
+#gait-angles { display: flex; flex-wrap: wrap; gap: 3px 16px; color: #456250; font: 11px ui-monospace, monospace; }
+.gait-panel p { margin: 5px 0 0; color: #586d60; line-height: 1.4; }
+#gait-status { font-size: 12px; font-weight: 600; color: #315a43; }
+#gait-status.error { color: #a13e2b; }
+.gait-panel button { font-size: 12px; }
+@media (max-width: 420px) { .gait-buttons { grid-template-columns: 1fr 1fr; } }
 .view-head h1, .section-title h2 { font: 650 16px system-ui; letter-spacing: 0; }
 .sim-status, .badge { padding: 3px 6px; border-radius: 3px; }
 .viewport { flex: 1 0 220px; height: auto; }
