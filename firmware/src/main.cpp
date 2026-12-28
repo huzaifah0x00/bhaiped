@@ -1,10 +1,10 @@
 #include <Arduino.h>
 #include <Wire.h>
-#include <Adafruit_PWMServoDriver.h>
+#include "servo_driver.h"
 #include "servo_control.h"
 
-// PCA9685 at default I2C address 0x40. ESP32 default I2C pins: SDA=21, SCL=22.
-Adafruit_PWMServoDriver pca(0x40);
+// PCA9685 boards at 0x40 and 0x41. ESP32 I2C pins: SDA=21, SCL=22.
+ServoDriver pca;
 
 const uint8_t LEFT_ANKLE = 3;
 const uint8_t LEFT_KNEE = 2;
@@ -18,7 +18,7 @@ const uint8_t RIGHT_HIP_ROLL = 8;
 
 float currentAngle[16]; // last commanded angle per channel (before offset)
 
-// Calibration offsets in degrees, indexed by PCA9685 channel.
+// Calibration offsets in degrees, indexed by logical joint channel.
 const float ZERO_OFFSETS[16] = {
     -6,  // 0  LEFT_HIP_ROLL
     10,  // 1  LEFT_HIP
@@ -141,11 +141,6 @@ void setup()
 {
   Wire.begin();
   pca.begin();
-  pca.setOscillatorFrequency(27000000);
-  pca.setPWMFreq(50);
-
-  for (uint8_t ch = 0; ch < 16; ch++)
-      pca.setPWM(ch, 0, 4096);
 
   // delay(1000);
   // setBasePosition();

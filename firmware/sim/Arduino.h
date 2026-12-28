@@ -77,14 +77,16 @@ extern const float ZERO_OFFSETS[16];
 struct Adafruit_PWMServoDriver
 {
   uint16_t offCount[16]; // the chip's OFF count per channel; bit 12 = fully off (no pulses), its state after reset
-  Adafruit_PWMServoDriver(uint8_t = 0x40) { std::fill(offCount, offCount + 16, 4096); }
+  uint8_t address;
+  Adafruit_PWMServoDriver(uint8_t addr = 0x40) : address(addr) { std::fill(offCount, offCount + 16, 4096); }
   void begin() {}
   void setOscillatorFrequency(uint32_t) {}
   void setPWMFreq(float) {}
   void writeMicroseconds(uint8_t ch, float us)
   {
     offCount[ch & 15] = uint16_t(us * 4096 / 20000); // assumes 50 Hz
-    std::printf("S %s %.1f\n", SERVO_NAMES[ch & 15], (us - 500) * 180 / 2000 - ZERO_OFFSETS[ch & 15]);
+    uint8_t logical = address == 0x41 && ch < 4 ? ch + 8 : ch & 15;
+    std::printf("S %s %.1f\n", SERVO_NAMES[logical], (us - 500) * 180 / 2000 - ZERO_OFFSETS[logical]);
     std::fflush(stdout);
   }
   void setPWM(uint8_t ch, uint16_t on, uint16_t off)

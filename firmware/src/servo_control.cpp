@@ -18,7 +18,7 @@ const uint8_t LED_PIN = 2;
 const uint8_t NUM_CH = 16;
 const uint32_t TICK_MS = 20; // one servo frame at 50 Hz
 
-Adafruit_PWMServoDriver *pca;
+ServoDriver *pca;
 const float *zero; // zero offsets
 
 float target[NUM_CH];  // commanded joint angle
@@ -293,7 +293,7 @@ void tick(uint32_t &lastTick)
 }
 } // namespace
 
-void servoControl(Adafruit_PWMServoDriver &driver, const float zeroOffsets[16],
+void servoControl(ServoDriver &driver, const float zeroOffsets[16],
                   const float servoAngle[16])
 {
   pca = &driver;

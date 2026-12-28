@@ -18,10 +18,10 @@
 // frame count (1..500). Reads return two bytes, version 2 and Gait::State.
 #pragma once
 
-#include <Adafruit_PWMServoDriver.h>
+#include "servo_driver.h"
 
-// pca          the servo driver, already set up (begin, oscillator frequency, 50 Hz)
+// pca          both servo boards, already initialized at 50 Hz
 // zeroOffsets  ZERO_OFFSETS, one per channel
 // servoAngle   the angle each channel was last set to, 90 = straight (currentAngle)
-[[noreturn]] void servoControl(Adafruit_PWMServoDriver &pca, const float zeroOffsets[16],
+[[noreturn]] void servoControl(ServoDriver &pca, const float zeroOffsets[16],
                                const float servoAngle[16]);
