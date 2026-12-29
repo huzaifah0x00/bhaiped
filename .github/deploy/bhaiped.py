@@ -15,6 +15,7 @@ from zipfile import ZipFile
 
 ROOT = Path('/var/www/bhaiped')
 SERVICE = 'bhaiped-library.service'
+NODE = '/usr/bin/node'
 
 
 def service(action):
@@ -74,7 +75,7 @@ def deploy():
                 if not any((staging / 'assets').glob(pattern)):
                     sys.exit(f'Missing {pattern}')
             for name in ('start.js', 'storage.js'):
-                subprocess.run(['/usr/bin/node', '--check', str(staging / '_server' / name)], check=True)
+                subprocess.run([NODE, '--check', str(staging / '_server' / name)], check=True)
             release = ROOT / ('release-' + revision)
             if release.exists():
                 if previous != release:

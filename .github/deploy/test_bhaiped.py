@@ -1,6 +1,6 @@
 import importlib.util
 import io
-import json
+import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -47,7 +47,8 @@ class Deployment(unittest.TestCase):
         self.temp.cleanup()
 
     def run_deploy(self, health=True, **kwargs):
-        with patch.object(receiver, 'ROOT', self.root), patch.object(receiver, 'service') as service, \
+        with patch.object(receiver, 'ROOT', self.root), patch.object(receiver, 'NODE', shutil.which('node')), \
+                patch.object(receiver, 'service') as service, \
                 patch.object(receiver, 'healthy', return_value=health), \
                 patch('sys.stdin', archive(self.revision, **kwargs)), redirect_stdout(io.StringIO()):
             receiver.deploy()
