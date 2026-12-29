@@ -1,6 +1,6 @@
 # Bhai-ped Pose Studio
 
-[Open Pose Studio](https://bhaiped.huzaifah.dev/) in Chrome or Chromium. The simulator is public; the shared saved library requires sign-in. See **Server storage** below.
+[Open Pose Studio](https://bhaiped.huzaifah.dev/) in Chrome or Chromium. The simulator and shared saved library are public; no sign-in is required. See **Server storage** below.
 
 Run the pose editor locally from this directory:
 
@@ -54,9 +54,9 @@ Build with `npm run build`; use `npm run preview` locally to serve both `dist/` 
 - On the first visit to an empty server, existing browser poses, animations and recording migrate together. Original browser storage is retained. If the server already has data, it wins; export/import other browser libraries separately using the old app before switching them over.
 - Writes are debounced; wait for **Saved on server** before closing. A stale browser cannot overwrite a newer revision: export unsaved work and reload after a conflict. This is one shared library/draft, not multi-user accounts or live collaborative editing.
 - Standalone API: `BHAIPED_LIBRARY_FILE=/var/lib/bhaiped/library.json node server/start.js` (Node 22; loopback port 4174 by default). Keep data outside release directories and the public web root.
-- Production runs `bhaiped-library.service` on loopback port 4174. Nginx protects `/api/library` with HTTP Basic authentication over HTTPS; `/api/health` reports only the deployed revision. `/_server/` is not public. Service, Nginx and sudoers templates live in `.github/deploy/` and require administrator installation when changed.
-- Set/reset the library password interactively with `ssh -t mydigitalocean 'sudo htpasswd /etc/nginx/bhaiped-library.htpasswd huzaifah'`. Passwords do not belong in Git or CI. Open `/api/library` to sign in, then reload the editor. Local dev needs no sign-in.
-- CI runs browser/storage and deployment receiver tests, builds the frontend and bundles the dependency-free API. CD switches both together, restarts the service, verifies API health and rolls back the release pointer if startup fails. External checks confirm matching revisions, public page contents and unauthorized library access being rejected. Releases are retained; data is never included in the deployment archive.
+- Production runs `bhaiped-library.service` on loopback port 4174. Nginx exposes `/api/library` over HTTPS; `/api/health` reports only the deployed revision. `/_server/` is not public. Service, Nginx and sudoers templates live in `.github/deploy/` and require administrator installation when changed.
+- 2026-12-29 — Library access is public by owner request. Anyone with the URL can read and modify saved data; no account or password is needed. Revision checks still prevent stale saves from overwriting newer changes.
+- CI runs browser/storage and deployment receiver tests, builds the frontend and bundles the dependency-free API. CD switches both together, restarts the service, verifies API health and rolls back the release pointer if startup fails. External checks confirm matching revisions, public page contents and public library access. Releases are retained; data is never included in the deployment archive.
 
 ## Deployment
 

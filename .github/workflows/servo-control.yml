@@ -79,5 +79,5 @@ jobs:
           test "$(curl -fsS --retry 3 "$base/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA"
           curl -fsS --retry 3 "$base/" | cmp - index.html
           curl -fsS --retry 3 "$base/api/health?rev=$GITHUB_SHA" | python3 -c 'import json,os,sys; assert json.load(sys.stdin)["revision"] == os.environ["GITHUB_SHA"]'
-          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/library")" = 401
+          curl -fsS --retry 3 "$base/api/library" | python3 -c 'import json,sys; state=json.load(sys.stdin); assert isinstance(state["revision"], int) and isinstance(state["values"], dict)'
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/_server/start.js")" = 404

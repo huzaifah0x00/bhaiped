@@ -8,7 +8,6 @@ export async function openLibrary(report) {
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
     });
     if (!response.ok) {
-      if (response.status === 401) throw new Error('Library sign-in required: open /api/library, sign in, then reload this page');
       const detail = await response.json().catch(() => ({}));
       throw new Error(detail.error || `Server storage unavailable (${response.status})`);
     }

@@ -11,12 +11,6 @@ document.body.append(storageStatus);
 const libraryStorage = await openLibrary((message, error = false) => {
   storageStatus.textContent = message;
   storageStatus.style.background = error ? '#8a2929' : '#18252e';
-  if (error && message.includes('sign-in required')) {
-    const login = document.createElement('a');
-    login.href = '/api/library'; login.target = '_blank'; login.rel = 'noopener';
-    login.textContent = ' Sign in'; login.style.color = 'white';
-    storageStatus.append(login);
-  }
 });
 const $ = selector => document.querySelector(selector);
 const joints = ['Hip roll', 'Hip pitch', 'Knee', 'Ankle roll'];
