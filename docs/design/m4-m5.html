@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M4 &amp; M5 · Bhai-ped | RIME 812</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162d39;--sub:#4e646f;--rule:#d5dfdf;--teal:#006f66;--sea:#dcf3ec;--rust:#b74516;--orange:#e15b21;--blue:#2855a7;--mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:#f5f7f5;color:var(--ink);font:15px/1.52 Inter,system-ui,sans-serif}
+main,header{width:min(1110px,93%);margin:auto}
+header,.row,nav,.legend,.line,.playbar,footer{display:flex;align-items:center;gap:12px}
+header,.row,.line,footer{justify-content:space-between}
+header{padding:19px 0 15px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:720;letter-spacing:-.5px;font-size:18px}
+.mono,.tag,.num,output,.math{font:500 13px/1.5 var(--mono)}
+.tag,.num{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--teal)}
+.brand .tag{padding-left:14px;margin-left:4px;border-left:1px solid #bccdcb;color:var(--sub)}
+a{color:var(--sub);text-underline-offset:4px;font-size:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4vw,48px);letter-spacing:-.052em;line-height:1.12;margin:28px 0 8px}
+.intro{font-size:16px;color:var(--sub)}
+button,input{font:inherit;cursor:pointer}
+button{background:none;border:0;color:inherit;padding:0;font-weight:600}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #6084ea;outline-offset:3px}
+nav{gap:32px;margin-top:20px;border-bottom:1px solid var(--rule)}
+nav button{display:flex;align-items:center;gap:10px;position:relative;font-size:16px;padding:13px 0 15px;color:var(--sub)}
+nav button[aria-pressed=true]{color:var(--teal)}
+nav button[aria-pressed=true]:after{content:"";height:3px;background:currentColor;position:absolute;inset:auto 0 -1px}
+.module{font:600 14px var(--mono);padding:3px 7px;background:#e3e9e8;border-radius:5px}
+[aria-pressed=true] .module,.primary{background:var(--teal);color:white}
+.points{font-size:12px;font-weight:500}
+section{margin-top:22px}
+.panel{overflow:hidden;border:1px solid #cddad9;border-radius:16px;background:white;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);box-shadow:0 4px 12px #17333405}
+figure{margin:0;background:#fbfdfc;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.row,.legend{padding:15px 22px;font-size:13px}
+.row{border-bottom:1px solid var(--rule);color:var(--sub)}
+.legend{justify-content:center;flex-wrap:wrap;column-gap:24px;row-gap:6px;border-top:1px solid var(--rule);color:var(--sub)}
+.legend span{display:flex;gap:7px;align-items:center}
+i{display:inline-block;width:11px;height:11px;background:var(--teal);border-radius:2px}
+.target{background:none;border:2px dashed var(--blue);width:16px}
+.actual{background:var(--orange);border-radius:50%}
+.board{display:block;width:100%;flex:1;min-height:310px;max-height:390px;user-select:none;-webkit-user-select:none}
+svg text{font-family:var(--mono);fill:var(--ink);font-size:13px;font-weight:500}
+aside{border-left:1px solid var(--rule);padding:24px;display:flex;flex-direction:column;gap:17px}
+h2{font-size:23px;letter-spacing:-.04em;line-height:1.28;margin-bottom:6px}
+aside p,.steps p,details p,footer{font-size:14px;color:var(--sub)}
+.switch{display:flex;background:#eff3f2;border-radius:9px;padding:4px;gap:4px}
+.switch button{flex:1;border-radius:6px;font-size:14px;min-height:36px;color:var(--sub)}
+.switch button[aria-pressed=true]{box-shadow:0 1px 4px #193f4222;background:white;color:var(--teal)}
+.line{font-weight:550;font-size:14px}
+output{color:var(--rust);font-weight:600}
+input[type=range]{margin:5px 0 0;width:100%;height:20px;accent-color:var(--rust);display:block}
+.result{background:#fff4ec;border-radius:10px;padding:13px 16px;color:#853912;margin-top:auto}
+.result strong{font-size:23px;letter-spacing:-.04em;font-weight:650;font-variant-numeric:tabular-nums}
+.math{display:block;margin-top:3px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin:26px 0}
+h3{font-size:16px;letter-spacing:-.02em;margin-bottom:6px}
+.num{margin-right:9px;font-weight:650}
+details{border-top:1px solid var(--rule);padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--teal)}
+details p{margin:10px 0;max-width:88ch}
+.fields{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.fields b{font-size:14px;width:112px;font-weight:550}
+.fields input{cursor:text;width:76px;border:1px solid #b5c6c7;border-radius:6px;background:white;padding:8px;color:var(--ink);font:14px var(--mono)}
+.fields input:invalid{border-color:var(--rust)}
+.mean{color:var(--teal)}
+footer{padding:16px 0 26px;border-top:1px solid var(--rule);font-size:12px;flex-wrap:wrap;gap:5px}
+.playbar{background:white;padding:15px 22px;border-top:1px solid var(--rule)}
+.primary{border-radius:8px;min-width:100px;padding:9px 12px;font-size:14px}
+.playbar input[type=range]{accent-color:var(--teal);margin:0;min-width:40px}
+.playbar span{white-space:nowrap}
+.sequence{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.sequence button{border:1px solid var(--rule);border-radius:7px;min-height:42px;font:500 14px var(--mono)}
+.sequence .past{background:var(--sea);color:var(--teal)}
+.sequence [aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+.profile{margin-top:auto;border-top:1px solid var(--rule);padding-top:14px}
+.profile svg{width:100%;height:100px;display:block}
+.hint{font-size:12px;color:var(--sub)}
+#grab{cursor:grab;touch-action:none}
+#grab:active{cursor:grabbing}
+button:hover{filter:brightness(.9)}
+@media(max-width:850px){
+.panel{grid-template-columns:1fr}
+aside{border:0;border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr;align-items:center}
+.result,.profile{grid-column:1/-1;margin:0}
+.steps{gap:20px}
+}
+@media(max-width:640px){
+body{font-size:14px}
+main,header{width:92%}
+header{padding:14px 0}.brand{font-size:16px;gap:6px}.brand .tag{padding-left:9px;font-size:10px}
+a{font-size:12px}h1{margin-top:22px}.intro{font-size:14px}
+nav{gap:16px;margin-top:13px;align-items:stretch}
+nav button{flex:1;flex-wrap:wrap;align-content:start;text-align:left;font-size:14px;gap:6px}
+.module{font-size:12px}.points{order:1;font-size:11px}nav button span:nth-child(2){order:2;width:100%}
+.row,.legend,.playbar{padding:12px;gap:10px;font-size:11px}.tag,.mono{font-size:11px}
+.board{min-height:245px;max-height:310px}
+aside,.steps{display:flex;flex-direction:column;align-items:stretch}
+aside{padding:18px;gap:16px}.steps{margin:22px 0;gap:16px}h2{font-size:21px}
+.switch button,.primary,.sequence button{min-height:44px}.primary{min-width:82px;padding:8px}
+.fields{gap:5px}.fields b{width:100%}.fields input{width:calc(20% - 5px);min-width:0;padding:8px 3px;font-size:16px}
+#sheet5 input{width:calc(33% - 4px)}.legend span{gap:4px}
+}
+@media print{body{background:white}header,nav,.playbar,details,footer{display:none}section[hidden]{display:block}#walk{break-before:page}.panel{break-inside:avoid}.board{height:310px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><g stroke="#006f66" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 6h16v6H8zM10 12l-5 7 3 7h6m8-14 5 7-3 7h6"/><circle cx="5" cy="19" r="2.6" fill="white"/><circle cx="27" cy="19" r="2.6" fill="white"/></g></svg>Bhai-ped<span class="tag">RIME 812</span></div>
+  <a href="../../RIME%20812%20Course%20Project%20Build%20a%20Walking%20Biped.pdf#page=4" target="_blank" rel="noopener">Course brief ↗</a>
+</header>
+<main>
+  <h1>From one step to six</h1>
+  <p class="intro">M4 tests where one foot lands. M5 tests whether the robot can keep hitting targets as it switches support.</p>
+  <nav aria-label="Choose a module">
+    <button aria-controls="accuracy" aria-pressed="true"><span class="module">M4</span><span>Footstep accuracy</span><span class="points">15 marks</span></button>
+    <button aria-controls="walk" aria-pressed="false"><span class="module">M5</span><span>Walking the track</span><span class="points">20 marks</span></button>
+  </nav>
+  <section id="accuracy" aria-label="Footstep accuracy">
+    <div class="panel">
+      <figure>
+        <div class="row"><span class="tag">Top view</span><span>Each square is 10 mm</span></div>
+        <svg class="board" id="grid" role="img" aria-label="A planted left foot and a right toe landing near its target"></svg>
+        <figcaption class="legend"><span><i></i>Planted foot</span><span><i class="target"></i>Target</span><span><i class="actual"></i>Actual toe</span></figcaption>
+      </figure>
+      <aside>
+        <div><h2 id="heading">Plant the left foot</h2><p id="instruction"></p></div>
+        <div class="switch" role="group" aria-label="Planted foot"><button aria-pressed="true">Left planted</button><button aria-pressed="false">Right planted</button></div>
+        <label><span class="line">Forward miss <output id="xOut" for="dx"></output></span><input type="range" id="dx" min="-15" max="15" value="8"></label>
+        <label><span class="line">Sideways miss <output id="yOut" for="dy"></output></span><input type="range" id="dy" min="-15" max="15" value="6"></label>
+        <div class="result" aria-live="polite"><div class="line">Toe error <strong id="error"></strong></div><span class="math" id="calculation"></span></div>
+      </aside>
+    </div>
+    <div class="steps">
+      <div><h3><span class="num">01</span>Mark both toes</h3><p>Tape 1 cm grid paper to the floor. Mark a dot on each toe and trace the stance foot’s outline. Three squares forward gives the target in the other lane.</p></div>
+      <div><h3><span class="num">02</span>Reset after every step</h3><p>Keep the left foot on its outline. Lift and place the right foot, measure the miss, then reset. Do five trials, swap feet and do five more.</p></div>
+      <div><h3><span class="num">03</span>Average all ten distances</h3><p>Measure the straight line from target dot to actual dot. Add the ten distances and divide by ten. Landing short and landing long both add to the error.</p></div>
+    </div>
+    <details id="sheet4"><summary>Calculate the mean for ten trials</summary><p>Enter each toe error in millimetres. These readings stay on this page until you reload.</p></details>
+  </section>
+  <section id="walk" aria-label="Walking the track" hidden>
+    <div class="panel">
+      <figure>
+        <div class="row"><span class="tag">Toe positions</span><span>Forward position in mm →</span></div>
+        <svg class="board" id="track" role="img" aria-label="Six alternating toe targets, 30 millimetres apart"></svg>
+        <div class="playbar"><button class="primary" id="play">▶ Play</button><input type="range" id="time" min="0" max="600" step="1" value="0" aria-label="Scrub through the walk"><span class="mono" id="progress"></span></div>
+      </figure>
+      <aside>
+        <div aria-live="polite"><h2 id="stage"></h2><p id="support"></p></div>
+        <div class="sequence" aria-label="Preview a step" role="group"></div>
+        <div class="profile">
+          <div class="line">Swing path · side view <output id="height"></output></div>
+          <svg id="curve" role="img" aria-label="Swing foot rises and descends as it advances"></svg>
+          <p class="hint">The example uses 15 mm of lift. Forward speed starts and ends at zero.</p>
+        </div>
+      </aside>
+    </div>
+    <div class="steps">
+      <div><h3><span class="num">01</span>Read the printed plan</h3><p>Each target gives a forward position, a lateral position and a foot. This example starts with the right foot and advances 30 mm per target. Follow the actual track on demo day.</p></div>
+      <div><h3><span class="num">02</span>Switch support</h3><p>Shift weight onto the planted foot, swing the other foot and land. Transfer weight onto the new footprint. Continue without resetting for all six steps.</p></div>
+      <div><h3><span class="num">03</span>Score the walk</h3><p>Up to 10 marks depend on how many of the six steps you finish without falling. The other 10 depend on the mean distance from each footprint to its printed target.</p></div>
+    </div>
+    <details open><summary>Why does the left foot travel 60 mm on step 2?</summary><p>Both toes start at 0 mm here. The right toe lands at 30 mm. The left toe then moves from 0 to 60 mm to land 30 mm ahead of the right. Each foot skips one target because the feet alternate.</p></details>
+    <details><summary>How does the plan become eight servo angles?</summary>
+      <p><b>1. Work in the floor frame.</b> Keep the stance foot fixed on the floor. Plan the hip motion and the swinging toe’s path. Account for the offset from the toe marker to the foot frame.</p>
+      <p><b>2. Sample the swing.</b> Let <em>u</em> run from 0 to 1 during the swing. The course starter kit uses a cubic for forward motion and a sine for lift above the floor.</p>
+      <div class="math">x = x₀ + (x₁ − x₀)(3u² − 2u³)<br>z = lift × sin(πu)</div>
+      <p><b>3. Express each foot relative to its hip.</b> For each sample, invert the hip’s world pose and multiply by the foot’s world pose. As the hip moves forward, the planted foot moves backward in hip coordinates while staying fixed on the floor.</p>
+      <div class="math">T<sub>hip←foot</sub> = (T<sub>world←hip</sub>)<sup>−1</sup> T<sub>world←foot</sub></div>
+      <p><b>4. Solve both legs.</b> Use your own inverse kinematics to find hip roll, hip pitch, knee and ankle roll on each side. Check reach and joint limits, then apply the calibrated servo directions and zero offsets. The course’s three-joint example needs adapting for Bhai-ped.</p>
+    </details>
+    <details id="sheet5"><summary>Calculate the mean footprint error</summary><p>Enter the error in mm for each completed step. Leave unmade steps blank. The mean below covers entered footprints only.</p></details>
+  </section>
+  <footer><span>RIME 812 · Project brief, pp. 4–7 · Accuracy band cutoffs are unspecified.</span><span>Illustrative positions, no robot measurements.</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const teal='#006f66',blue='#2855a7',rust='#b74516',ink='#162d39',gridline='#dce7e7';
+const label=(x,y,t,c=ink,size=13,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" dominant-baseline="middle" style="font-size:${size}px;fill:${c}">${t}</text>`;
+const line=(x,y,X,Y,c=ink,dash='',width=1.3)=>`<path d="M${x} ${y}L${X} ${Y}" stroke="${c}" fill="none" stroke-width="${width}" stroke-dasharray="${dash||'none'}"/>`;
+const dot=(x,y,r,fill,stroke='none',sw=1.5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+const box=(x,y,w,h,r,fill,stroke,sw=1.5,dash='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}"/>`;
+function paper(x,y,d,id){
+  return `<defs><pattern id="${id}" x="${x}" y="${y}" width="${d}" height="${d}" patternUnits="userSpaceOnUse"><path d="M0 ${d}V0H${d}" stroke="${gridline}" stroke-width="1.4" fill="none"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/>`;
+}
+function dimension(x,X,y,n,offset){
+  return line(x,y,X,y)+line(x,y-5,x,y+5)+line(X,y-5,X,y+5)+`<path d="M${x} ${y}l7 -3v6zM${X} ${y}l-7 -3v6z" fill="${ink}"/>`+label((x+X)/2,y+offset,n,ink,12);
+}
+const grid=$('grid'),dx=$('dx'),dy=$('dy'),switches=[...document.querySelectorAll('.switch button')];
+let left=true,geometry,drag=null;
+function drawTrial(){
+  const w=grid.clientWidth,h=grid.clientHeight;
+  if(!w||!h)return;
+  const s=Math.min(w/158,h/128),a=w/2+14*s,b=h/2,sign=left?1:-1;
+  const support=b-sign*30*s,tx=a+30*s,ty=b+sign*30*s,fx=+dx.value,fy=+dy.value,x=tx+s*fx,y=ty-s*fy;
+  const len=78*s,half=16*s,r=3*s,err=Math.hypot(fx,fy).toFixed(1);
+  const planted=left?'left':'right',swing=left?'right':'left',font=w<460?11:14;
+  geometry={tx,ty,s,x,y};
+  $('heading').textContent='Plant the '+planted+' foot';
+  $('instruction').textContent='Aim the '+swing+' toe 30 mm ahead of the '+planted+' toe. Drag the orange dot to try a different landing.';
+  $('xOut').textContent=fx?Math.abs(fx)+' mm '+(fx>0?'long':'short'):'0 mm';
+  $('yOut').textContent=fy?Math.abs(fy)+' mm '+(fy>0?'left':'right'):'0 mm';
+  $('error').textContent=err+' mm';
+  $('calculation').textContent='√('+Math.abs(fx)+'² + '+Math.abs(fy)+'²) = '+err+' mm';
+  grid.setAttribute('aria-label',planted+' foot planted. '+swing+' toe misses target by '+err+' mm.');
+  let g=paper(a,b,s*10,'squares');
+  g+=line(a,support,a,b,'#76908e','4 4')+line(tx,ty,tx,b,'#76908e','4 4');
+  g+=dimension(a,tx,b,'30 mm',-sign*14);
+  g+=box(a-len,support-half,len,half*2,r,'#d4f0e8',teal,2);
+  for(const edge of [a-len+5*s,a-5*s]){
+    for(const yy of [support-half+5*s,support+half-5*s])g+=dot(edge,yy,1.45*s,'#f8fdfb',teal,1.2);
+  }
+  for(let i=0;i<4;i++)g+=line(a-len+(10+3*i)*s,support-8*s,a-len+(10+3*i)*s,support+8*s,'#91cbbd','',1.7);
+  g+=label(a-len*.43,support,left?'L · Planted':'R · Planted',teal,font)+dot(a,support,5,teal,'white');
+  g+=label(a+31*s,support-10,'Forward',ink,font)+line(a+18*s,support+6,a+44*s,support+6,ink)+`<path d="M${a+44*s-7} ${support+2}l7 4-7 4" fill="none" stroke="${ink}" stroke-width="1.5"/>`;
+  g+=box(x-len,y-half,len,half*2,r,'#fff0e2cc',rust,1.8);
+  g+=box(tx-len,ty-half,len,half*2,r,'#2855a708',blue,2,'6 4');
+  g+=label(x-len*.56,y,left?'R':'L',rust,font+3);
+  g+=line(tx,y,tx,ty,rust,'3 3')+line(tx,y,x,y,rust,'3 3')+line(tx,ty,x,y,rust,'',2.4);
+  g+=dot(tx,ty,fx||fy?5:10,'white',blue,2.5)+dot(x,y,13,'#e15b2122')+dot(x,y,7,'#e15b21','white',2);
+  g+=dot(x,y,23,'transparent').replace('<circle','<circle id="grab"');
+  grid.innerHTML=g;
+}
+[dx,dy].forEach(i=>i.oninput=drawTrial);
+switches.forEach((btn,i)=>btn.onclick=()=>{
+  left=i===0;
+  switches.forEach(b=>b.setAttribute('aria-pressed',b===btn));
+  drawTrial();
+});
+grid.onpointerdown=e=>{
+  if(e.target.id!=='grab')return;
+  const rect=grid.getBoundingClientRect();
+  drag={id:e.pointerId,x:e.clientX-rect.left-geometry.x,y:e.clientY-rect.top-geometry.y};
+  grid.setPointerCapture(e.pointerId);
+};
+grid.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const {tx,ty,s}=geometry,rect=grid.getBoundingClientRect();
+  dx.value=Math.round((e.clientX-rect.left-drag.x-tx)/s);
+  dy.value=Math.round((ty-e.clientY+rect.top+drag.y)/s);
+  drawTrial();
+};
+grid.onlostpointercapture=()=>drag=null;
+const track=$('track'),curve=$('curve'),time=$('time'),play=$('play'),sequence=document.querySelector('.sequence');
+const buttons=Array.from({length:6},(_,i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=(i%2?'L':'R')+(i+1);
+  btn.setAttribute('aria-label','Preview step '+(i+1)+', '+(i%2?'left':'right')+' foot');
+  btn.onclick=()=>{pause();time.value=i*100+50;drawWalk()};
+  sequence.append(btn);
+  return btn;
+});
+const cubic=u=>u*u*(3-2*u);
+let frame,playing=false;
+function pause(){
+  cancelAnimationFrame(frame);playing=false;
+  play.textContent=+time.value===600?'↻ Replay':'▶ Play';
+}
+play.onclick=()=>{
+  if(playing){pause();return}
+  if(+time.value===600)time.value=0;
+  playing=true;play.textContent='Ⅱ Pause';
+  const start=performance.now()-time.value*20;
+  function tick(now){
+    time.value=Math.max(0,Math.round((now-start)/20));drawWalk();
+    if(+time.value===600)pause();
+    else frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+};
+time.oninput=()=>{pause();drawWalk()};
+function drawWalk(){
+  const w=track.clientWidth,h=track.clientHeight;
+  if(!w||!h)return;
+  const val=+time.value,n=Math.min(6,Math.floor(val/100)+1),phase=val/100-(n-1);
+  const u=Math.max(0,Math.min(1,(phase-.15)/.7)),lift=15*Math.sin(Math.PI*u);
+  const right=n%2===1,moving=right?'right':'left',fixed=right?'left':'right';
+  const end=n*30,start=Math.max(0,end-60),current=start+(end-start)*cubic(u);
+  const compact=w<450,margin=compact?36:68,unit=(w-margin*2)/180,X=mm=>margin+unit*mm;
+  const mid=h*.51,gap=Math.min(61,h*.18),Y=r=>mid+(r?gap:-gap);
+  let g=paper(margin,mid,unit*10,'trackGrid');
+  g+=dimension(X(0),X(30),mid-gap-33,'30 mm',-14);
+  for(let i=0;i<=6;i++){
+    const x=X(30*i);
+    g+=line(x,mid-gap-25,x,mid+gap+29,'#c1cfd0','3 4');
+    g+=label(x,mid+gap+46,30*i,'#4e646f',12);
+  }
+  for(const r of [false,true]){
+    g+=line(X(0),Y(r),X(180),Y(r),'#89a4aa','5 5');
+    g+=label(margin*.34,Y(r),r?'R':'L',ink,14);
+  }
+  const sy=Y(right),stance=X(end-30),swing=X(current);
+  g+=line(X(start),sy,X(end),sy,rust,'4 4',1.6);
+  g+=line(X(start),sy,swing,sy,rust,'',2);
+  for(let i=1;i<=6;i++){
+    const x=X(i*30),y=Y(i%2===1),done=i<n||i===n&&u===1;
+    g+=box(x-16,y-16,32,32,7,done?'#dbf1eb':'#f1f5ff',done?teal:blue,1.5,done?'none':'4 3');
+    g+=label(x,y,i,done?teal:blue);
+  }
+  function foot(pos,y,c,t){
+    return dot(pos,y,14,c,'white',1.5)+label(pos,y,t,'white',14);
+  }
+  g+=foot(stance,Y(!right),teal,right?'L':'R')+foot(swing,sy,rust,right?'R':'L');
+  g+=label(w/2,mid,'Planted '+(right?'L':'R')+'  ·  '+(end-30)+' mm',teal,compact?11:13);
+  track.innerHTML=g;
+  $('height').textContent=lift.toFixed(1)+' mm up';
+  $('progress').textContent='Step '+n+' / 6';
+  const title=val===600?'Six steps complete':(u===0?'Shift onto the '+fixed:u===1?'Land the '+moving:'Swing the '+moving)+' foot';
+  if($('stage').textContent!==title)$('stage').textContent=title;
+  const text='The '+fixed+' toe stays at '+(end-30)+' mm. The '+moving+' toe travels from '+start+' to '+end+' mm.';
+  if($('support').textContent!==text)$('support').textContent=text;
+  time.setAttribute('aria-valuetext','Step '+n+' of 6, '+title);
+  buttons.forEach((btn,i)=>{btn.setAttribute('aria-pressed',i===n-1);btn.classList.toggle('past',i<n-1)});
+  const cw=curve.clientWidth,px=t=>28+(cw-56)*cubic(t),py=t=>69-52*Math.sin(Math.PI*t);
+  let path='';
+  for(let i=0;i<=80;i++)path+=(i?'L':'M')+px(i/80)+' '+py(i/80);
+  curve.innerHTML=line(12,69,cw-12,69,'#96aaab')+`<path d="${path}" fill="none" stroke="${rust}" stroke-dasharray="4 3" stroke-width="1.7"/>`+line(px(u),py(u),px(u),69,rust,'2 3')+dot(px(u),py(u),6,'#e15b21','white')+label(28,87,start+' mm',ink,11)+label(cw-28,87,end+' mm',ink,11);
+}
+const tabs=[...document.querySelectorAll('nav button')];
+tabs.forEach(btn=>btn.onclick=()=>{
+  pause();
+  tabs.forEach(b=>{b.setAttribute('aria-pressed',b===btn);$(b.getAttribute('aria-controls')).hidden=b!==btn});
+  drawTrial();drawWalk();
+});
+function worksheet(sheet,groups,count){
+  const fields=[],out=document.createElement('output');
+  out.className='mean';out.setAttribute('aria-live','polite');
+  function calculate(){
+    const used=fields.filter(f=>Number.isFinite(f.valueAsNumber));
+    const mean=used.reduce((s,f)=>s+f.valueAsNumber,0)/used.length;
+    out.textContent=fields.some(f=>!f.validity.valid)?'Enter nonnegative distances.':used.length+' / '+fields.length+' entered'+(used.length?' · Mean '+mean.toFixed(2)+' mm':'');
+  }
+  groups.forEach(name=>{
+    const row=document.createElement('div');row.className='fields';
+    row.innerHTML='<b>'+name+'</b>';
+    for(let j=1;j<=count;j++){
+      const f=document.createElement('input');
+      f.type='number';f.min='0';f.step='any';f.inputMode='decimal';f.placeholder='#'+j;
+      f.setAttribute('aria-label',name+' '+j+' error in millimetres');f.oninput=calculate;
+      row.append(f);fields.push(f);
+    }
+    sheet.append(row);
+  });
+  sheet.append(out);calculate();
+}
+worksheet($('sheet4'),['Left planted','Right planted'],5);
+worksheet($('sheet5'),['Step'],6);
+const observer=new ResizeObserver(()=>{drawTrial();drawWalk()});
+[grid,track,curve].forEach(el=>observer.observe(el));
+drawTrial();
+</script>
+</body>
+</html>

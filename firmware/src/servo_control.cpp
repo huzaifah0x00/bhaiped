@@ -198,16 +198,14 @@ class GaitCallbacks : public NimBLECharacteristicCallbacks
     const auto data = characteristic->getValue();
     const std::lock_guard<std::mutex> lock(servoMutex);
     if (data.size() == 1 && data[0] == 0) { stopGait(); return; }
-    // Distinct opcodes keep old upload packets from starting a gait.
-    if (data.size() != 3 || data[0] < 0x10 || data[0] > 0x12) return;
-    if (!gait.start(data[0] - 0x10, data[1] | (uint16_t(data[2]) << 8), info.getConnHandle())) return;
+    if (!gait.command(data.data(), data.size(), info.getConnHandle())) return;
     for (int i = 0; i < 8; ++i) moveTo(joints[i], Gait::stance(i) / 100.f);
     updateLed();
   }
   void onRead(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override
   {
     const std::lock_guard<std::mutex> lock(servoMutex);
-    uint8_t status[] = {2, gait.state};
+    uint8_t status[] = {3, gait.state};
     characteristic->setValue(status, sizeof(status));
   }
 };

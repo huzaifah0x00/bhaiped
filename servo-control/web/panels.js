@@ -74,13 +74,19 @@ class SimulationPanel extends WorkspacePanel {
         <section class="gait-panel" aria-label="Gait playback">
           <div class="section-title">
             <h2>Play on robot</h2>
-            <label class="gait-duration">Duration
+            <label class="gait-duration">Clip length
               <select id="gait-duration">
                 <option value="25">0.5 s</option><option value="50" selected>1 s</option><option value="100">2 s</option>
                 <option value="250">5 s</option><option value="500">10 s</option>
               </select>
             </label>
           </div>
+          <div class="gait-row gait-rate">
+            <label for="gait-rate">Playback rate</label>
+            <input id="gait-rate" type="range" min="10" max="50" step="0.5" value="50">
+            <output id="gait-rate-label" for="gait-rate gait-duration"></output>
+          </div>
+          <p class="microcopy" id="gait-update" hidden>Update the ESP32 firmware for slower playback. This robot supports 50 Hz only.</p>
           <div class="gait-buttons">
             <button class="button primary" data-gait="walk" disabled>Walk</button>
             <button class="button primary" data-gait="pace" disabled>Pace</button>
@@ -97,9 +103,6 @@ class SimulationPanel extends WorkspacePanel {
               </select></label>
               <label>Amplitude<select id="gait-amplitude">
                 <option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option>
-              </select></label>
-              <label>Tempo<select id="gait-tempo">
-                <option value="1">1×</option><option value=".75">0.75×</option><option value=".5">0.5×</option>
               </select></label>
             </div>
             <div class="gait-row">

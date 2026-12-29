@@ -5,10 +5,11 @@ const $ = selector => document.querySelector(selector);
 const degrees = row => row.map(v => v / 100);
 
 export function gaitControls({ sim, otherPlayback, loadDraft, disableLive, io, readRobot, disconnect }) {
-  const name = $('#gait-name'), duration = $('#gait-duration'), amplitude = $('#gait-amplitude'), tempo = $('#gait-tempo');
+  const name = $('#gait-name'), duration = $('#gait-duration'), amplitude = $('#gait-amplitude'), rate = $('#gait-rate');
   const slider = $('#gait-frame'), preview = $('#gait-preview');
   const buttons = document.querySelectorAll('[data-gait]'), cancel = $('#gait-cancel'), message = $('#gait-status');
-  let frames, channel, session, previewing = false;
+  let frames, channel, version, session, previewing = false;
+  const needsUpdate = () => version === 2 && rate.valueAsNumber !== 50;
   function say(text, error = false) {
     message.textContent = text;
     message.classList.toggle('error', error);
@@ -28,20 +29,26 @@ export function gaitControls({ sim, otherPlayback, loadDraft, disableLive, io, r
     const blocked = busy || otherPlayback();
     $('.controls-left').inert = $('.controls-right').inert = busy;
     $('#supported').disabled = $('#reset-sim').disabled = previewing;
-    for (const field of [name, duration, amplitude, tempo, slider, $('#gait-load')]) field.disabled = blocked;
+    for (const field of [name, duration, amplitude, rate, slider, $('#gait-load')]) field.disabled = blocked;
     preview.disabled = !sim.model || Boolean(session) || otherPlayback();
     preview.textContent = previewing ? 'Exit preview' : 'Preview gait';
-    for (const button of buttons) button.disabled = blocked || !channel;
+    $('#gait-update').hidden = !needsUpdate();
+    message.hidden = needsUpdate() && !previewing;
+    for (const button of buttons) button.disabled = blocked || !channel || needsUpdate();
     cancel.disabled = !session || session.stopping;
     $('#control-badge').hidden = Boolean(session);
   }
   function configure() {
-    frames = clip(gaits[name.value].frames, Number(duration.value), Number(amplitude.value), Number(tempo.value));
+    const hz = rate.valueAsNumber;
+    frames = clip(gaits[name.value].frames, Number(duration.value), Number(amplitude.value), hz);
+    rate.setAttribute('aria-valuetext', `${hz} Hz, ${hz * 2}% speed`);
+    $('#gait-rate-label').textContent = `${hz} Hz · ${hz * 2}% · ${(frames.length / 50).toFixed(2)} s`;
     slider.max = frames.length;
     seek(0);
     render();
   }
-  for (const field of [name, duration, amplitude, tempo]) field.onchange = configure;
+  for (const field of [name, duration, amplitude]) field.onchange = configure;
+  rate.oninput = configure;
   slider.oninput = () => seek(Number(slider.value));
   $('#gait-load').onclick = () => loadDraft(degrees(frames[Number(slider.value) - 1] ?? stance));
 
@@ -88,11 +95,11 @@ export function gaitControls({ sim, otherPlayback, loadDraft, disableLive, io, r
   };
 
   for (const button of buttons) button.onclick = async () => {
-    if (session || !channel || previewing || otherPlayback()) return;
+    if (session || !channel || previewing || otherPlayback() || needsUpdate()) return;
+    const command = playCommand(button.dataset.gait, Number(duration.value), rate.valueAsNumber, version);
     disableLive();
     const ticket = session = { stopping: false };
     const active = () => session === ticket && !ticket.stopping;
-    const command = playCommand(button.dataset.gait, Number(duration.value));
     render();
     say('Moving to the start pose…');
     try {
@@ -120,8 +127,9 @@ export function gaitControls({ sim, otherPlayback, loadDraft, disableLive, io, r
       session = null;
       render();
     },
-    connect(characteristic, connected) {
-      channel = characteristic;
+    connect(characteristic, connected, protocol) {
+      version = protocol;
+      channel = version ? characteristic : null;
       session = null;
       if (!connected) say('Connect the robot to play a gait.');
       else if (!channel) say('Install the firmware with built-in gaits once to enable playback.', true);

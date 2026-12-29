@@ -22,16 +22,16 @@ float currentAngle[16]; // last commanded angle per channel (before offset)
 const float ZERO_OFFSETS[16] = {
     -6,  // 0  LEFT_HIP_ROLL
     10,  // 1  LEFT_HIP
-    -11, // 2  LEFT_KNEE
-    -30, // 3  LEFT_ANKLE (roll)
+    0, // 2  LEFT_KNEE
+    -40, // 3  LEFT_ANKLE (roll)
     0,
     0,
     0,
     0,   // 4-7 unused
-    -15, // 8  RIGHT_HIP_ROLL
+    -20, // 8  RIGHT_HIP_ROLL
     -13, // 9  RIGHT_HIP
     -10, // 10 RIGHT_KNEE
-    -7,  // 11 RIGHT_ANKLE (roll)
+    -12, // 11 RIGHT_ANKLE (roll)
 };
 
 const uint8_t LED_PIN = 2;

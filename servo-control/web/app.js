@@ -1,6 +1,7 @@
 import { openLibrary } from './storage.js';
 import { Simulator } from './simulator.js';
 import { gaitControls } from './gait-controls.js';
+import { gaitVersion } from './gait.js';
 import { linkedPresets, linkedNudge } from './motion.js';
 import { captureStep, resolveStep, copyStep, restoreRecording } from './recording.js';
 
@@ -204,18 +205,15 @@ $('#connect').addEventListener('click', async () => {
     device = selectedDevice; device.addEventListener('gattserverdisconnected', disconnected);
     const server = await device.gatt.connect(), service = await server.getPrimaryService(SERVICE);
     const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
-    let gaitChannel = await service.getCharacteristic(GAIT).catch(error => {
+    const gaitChannel = await service.getCharacteristic(GAIT).catch(error => {
       if (error.name !== 'NotFoundError') throw error;
       return null;
     });
-    if (gaitChannel) {
-      const version = await gaitChannel.readValue();
-      if (version.byteLength !== 2 || version.getUint8(0) !== 2) gaitChannel = null;
-    }
+    const version = gaitChannel && gaitVersion(await gaitChannel.readValue());
     const value = await state.readValue();
     if (device !== selectedDevice) return;
     recordState(parseState(new TextDecoder().decode(value))); writer = command; stateReader = state; setConnected(true); setLive(false);
-    gait.connect(gaitChannel, true);
+    gait.connect(gaitChannel, true, version);
     notice('Connected. Draft is unchanged; live control is off.');
   } catch (error) { if (error.name !== 'NotFoundError') { disconnect(error); } }
   finally { $('#connect').disabled = false; }

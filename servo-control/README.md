@@ -23,7 +23,9 @@ Keep the robot supported. Connect and press **Walk**, **Pace** or **Rapid** unde
 
 **Stop & hold** freezes the commanded pose, including during setup. A delayed frame extends playback, with at least 20 ms between commands. Completion or a detected disconnect holds position. **Servos off** releases the joints. Wireless stops can be delayed.
 
-The ESP32 stores ten seconds of each gait at 50 Hz. Duration selects how much to play. **Preview in simulator** lets you try different amplitudes and tempos in MuJoCo only. **Load frame** copies a pose to the editor with live control off.
+**Clip length** selects up to 10 seconds of the original recording. Set **Playback rate** before starting the robot or preview. At 25 Hz (half speed), a 1 s clip takes 2 s and ends on the same pose. The slider spans 10–50 Hz. The ESP32 interpolates joint targets every 20 ms and keeps PWM at 50 Hz. **Amplitude** only affects the simulator. **Load frame** copies a pose to the editor with live control off.
+
+2026-12-29 02:15 PKT — Slower playback requires both this version of Pose Studio and [updated firmware](../README.md#upload-over-wi-fi) with gait protocol 3. Protocol 2 robots can still play at 50 Hz. Earlier versions of Pose Studio disable gait playback on protocol 3 robots.
 
 The web app and firmware build both use `servo-control/web/gaits.json`. To replace the recordings, run `gpu-python export_gaits.py` from `rl/` and flash the rebuilt firmware once.
 

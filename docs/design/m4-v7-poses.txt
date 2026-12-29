@@ -1,0 +1,26 @@
+// Bhai-ped v7 MG996R | Pose Studio | Simulation only, untested on hardware
+// 30 mm ahead of planted toe, 78 mm between toe lanes. Start supported at neutral. Loop off.
+// Degrees from neutral. Left then right, each hip roll, hip pitch, knee, ankle roll. Firmware applies calibration.
+// Run one sequence per trial. Measure before resetting. Support the robot during reset.
+
+Animation: M4 v7 - left planted - right step 30 mm
+1s speed=8 {0, 0, 0, 0, 0, 0, 0, 0}, // Neutral
+0.6s speed=8 {-2.5, 0.8, -0.8, 0, -0.6, 0.2, -0.8, -0.1}, // Level both feet
+0.8s speed=8 {14.4, 2.6, -0.5, -16, 16.9, -1.2, 0, -17.4}, // Shift left
+0.6s speed=8 {4, 2.2, -0.5, -14.9, 6.6, -0.5, -0.2, -16.6}, // Lift right
+0.2s speed=8 {3, 5.2, -3.2, -14.8, 5.7, 2.1, -3, -16.5}, // Advance 10 mm
+0.2s speed=8 {2.9, 9.3, -6.8, -14.8, 5.6, 5.4, -6.5, -16.5}, // Advance 20 mm
+0.5s speed=8 {3.7, 13.6, -10.4, -15, 6.3, 8.5, -10.1, -16.6}, // Above 30 mm target
+0.3s speed=8 {9.6, 14.8, -10.5, -15.6, 12, 6.9, -9.6, -17}, // Lower
+2s speed=3 {13.9, 15.6, -10.5, -16, 16.2, 5.7, -9.2, -17.3}, // Land and hold
+
+Animation: M4 v7 - right planted - left step 30 mm
+1s speed=8 {0, 0, 0, 0, 0, 0, 0, 0}, // Neutral
+0.6s speed=8 {-2.5, 0.8, -0.8, 0, -0.6, 0.1, -0.8, -0.1}, // Level both feet
+0.8s speed=8 {-19.9, 1.8, -1.5, 17.4, -17.5, -1.4, -1.1, 16}, // Shift right
+0.6s speed=8 {-9.7, 1.4, -1.4, 16.6, -7, -1.2, -1.1, 14.9}, // Lift left
+0.2s speed=8 {-8.7, -2.6, 2.9, 16.5, -6, -6.2, 3.3, 14.7}, // Advance 10 mm
+0.2s speed=8 {-8.6, -5.8, 6.5, 16.5, -5.9, -10.3, 6.9, 14.8}, // Advance 20 mm
+0.5s speed=8 {-9.2, -8.8, 10, 16.6, -6.7, -14.7, 10.5, 14.9}, // Above 30 mm target
+0.3s speed=8 {-14.9, -7.2, 9.5, 16.9, -12.6, -15.9, 10.6, 15.5}, // Lower
+2s speed=3 {-19.2, -6, 9.1, 17.3, -16.8, -16.6, 10.6, 15.9}, // Land and hold

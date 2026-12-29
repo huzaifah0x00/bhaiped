@@ -14,17 +14,26 @@ export function pulseAngle(v, j) {
   return (ticks * tickUs - 500) * .09 - 90 - trims[j];
 }
 
-export function clip(source, count, amplitude = 1, tempo = 1) {
+// Travel through the selected source frames at 10..50 Hz. Output stays at 50 Hz.
+function speedPercent(rateHz) {
+  if (!Number.isFinite(rateHz) || !Number.isInteger(rateHz * 2) || rateHz < 10 || rateHz > 50) {
+    throw Error('Invalid gait rate');
+  }
+  return rateHz * 2;
+}
+
+export function clip(source, count, amplitude = 1, rateHz = 50) {
+  const percent = speedPercent(rateHz);
   if (!Number.isInteger(count) || count < 1 || count > 500 || count > source.length ||
-      !(amplitude > 0 && amplitude <= 1 && tempo > 0 && tempo <= 1)) throw Error('Invalid clip settings');
+      !(amplitude > 0 && amplitude <= 1)) throw Error('Invalid clip settings');
   let previous = stance;
-  return Array.from({ length: count }, (_, index) => {
-    const time = (index + 1) * tempo;
-    const i = Math.ceil(time) - 1;
+  return Array.from({ length: Math.ceil(count * 100 / percent) }, (_, index) => {
+    const phase = Math.min(count * 100, (index + 1) * percent);
+    const i = Math.ceil(phase / 100) - 1;
     const from = i === 0 ? stance : source[i - 1];
     const next = source[i].map((v, j) => {
-      const interpolated = from[j] + (v - from[j]) * (time - i);
-      const angle = Math.round(stance[j] + amplitude * (interpolated - stance[j]));
+      const interpolated = from[j] + (v - from[j]) * (phase - i * 100) / 100;
+      const angle = Math.floor(stance[j] + amplitude * (interpolated - stance[j]) + .5);
       const model = j < 4 ? angle : -angle;
       if (!Number.isInteger(angle) || model < low[j % 4] || model > high[j % 4] ||
           Math.abs(angle - previous[j]) > 600) throw Error('Gait exceeds joint or speed limits');
@@ -36,13 +45,25 @@ export function clip(source, count, amplitude = 1, tempo = 1) {
   });
 }
 
-export function playCommand(name, count) {
+export function playCommand(name, count, rateHz = 50, version = 3) {
   const id = ['walk', 'pace', 'rapid'].indexOf(name);
   if (id < 0 || !Number.isInteger(count) || count < 1 || count > 500) throw Error('Invalid gait');
-  return Uint8Array.of(0x10 + id, count, count >> 8);
+  const percent = speedPercent(rateHz);
+  const bytes = [0x10 + id, count, count >> 8];
+  if (percent !== 100) {
+    if (version !== 3) throw Error('Update the ESP32 firmware for slower playback.');
+    bytes.push(percent);
+  }
+  return Uint8Array.from(bytes);
+}
+
+export function gaitVersion(view) {
+  if (view.byteLength !== 2) return null;
+  const version = view.getUint8(0);
+  return version === 2 || version === 3 ? version : null;
 }
 
 export function status(view) {
-  if (view.byteLength !== 2 || view.getUint8(0) !== 2) throw Error('Built-in gaits require newer firmware.');
+  if (!gaitVersion(view)) throw Error('Built-in gaits require newer firmware.');
   return ['idle', 'preparing', 'playing', 'done'][view.getUint8(1)] ?? 'invalid';
 }
