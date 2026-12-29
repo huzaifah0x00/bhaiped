@@ -1,0 +1,26 @@
+[Unit]
+Description=Bhai-ped persistent pose library API
+After=network.target
+
+[Service]
+Type=simple
+User=bhaiped-library
+Group=bhaiped-library
+WorkingDirectory=/var/www/bhaiped/current
+ExecStart=/usr/bin/node /var/www/bhaiped/current/_server/start.js
+Environment=NODE_ENV=production
+Environment=PORT=4174
+Environment=BHAIPED_LIBRARY_FILE=/var/lib/bhaiped/library.json
+StateDirectory=bhaiped
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bhaiped
+
+[Install]
+WantedBy=multi-user.target

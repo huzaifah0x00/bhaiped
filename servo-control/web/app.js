@@ -1,8 +1,23 @@
+import { openLibrary } from './storage.js';
 import { Simulator } from './simulator.js';
 import { gaitControls } from './gait-controls.js';
 import { linkedPresets, linkedNudge } from './motion.js';
 import { captureStep, resolveStep, copyStep, restoreRecording } from './recording.js';
 
+const storageStatus = document.createElement('div');
+storageStatus.setAttribute('role', 'status');
+storageStatus.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:10000;padding:6px 12px;border-radius:6px;background:#18252e;color:white;font:12px sans-serif;max-width:90vw';
+document.body.append(storageStatus);
+const libraryStorage = await openLibrary((message, error = false) => {
+  storageStatus.textContent = message;
+  storageStatus.style.background = error ? '#8a2929' : '#18252e';
+  if (error && message.includes('sign-in required')) {
+    const login = document.createElement('a');
+    login.href = '/api/library'; login.target = '_blank'; login.rel = 'noopener';
+    login.textContent = ' Sign in'; login.style.color = 'white';
+    storageStatus.append(login);
+  }
+});
 const $ = selector => document.querySelector(selector);
 const joints = ['Hip roll', 'Hip pitch', 'Knee', 'Ankle roll'];
 const channels = [0, 1, 2, 3, 8, 9, 10, 11];
@@ -261,7 +276,7 @@ function saveRecording() {
   if (!recordingWritable) return;
   const status = $('#recording-status');
   try {
-    localStorage.setItem(recordingKey, JSON.stringify(recordingState()));
+    libraryStorage.setItem(recordingKey, JSON.stringify(recordingState()));
     status.textContent = ''; status.hidden = true;
   } catch {
     status.textContent = 'Auto-save failed — export your animation before closing'; status.hidden = false;
@@ -334,7 +349,7 @@ function poseInUse(id) {
 
 let migrated = false;
 try {
-  const stored = JSON.parse(localStorage.getItem(poseKey));
+  const stored = JSON.parse(libraryStorage.getItem(poseKey));
   if (Array.isArray(stored)) {
     poses = stored.filter(validPose).map(pose => {
       if (typeof pose.id === 'string' && pose.id) return pose;
@@ -345,7 +360,7 @@ try {
 } catch { /* ignore a malformed old store */ }
 
 try {
-  const stored = JSON.parse(localStorage.getItem(animationKey));
+  const stored = JSON.parse(libraryStorage.getItem(animationKey));
   const originalPoses = poses.slice();
   if (Array.isArray(stored)) {
     savedAnimations = stored.filter(item => typeof item?.name === 'string' &&
@@ -374,7 +389,7 @@ try {
 if (migrated && persist()) persistAnimations();
 
 try {
-  const stored = localStorage.getItem(recordingKey);
+  const stored = libraryStorage.getItem(recordingKey);
   if (stored) {
     const restored = restoreRecording(JSON.parse(stored), findPose);
     animation.push(...restored.steps); selectedStep = restored.selected;
@@ -391,10 +406,10 @@ try {
 
 function persistAnimations(next = savedAnimations) {
   try {
-    localStorage.setItem(animationKey, JSON.stringify(next));
+    libraryStorage.setItem(animationKey, JSON.stringify(next));
     return true;
   } catch {
-    notice('Could not save animations in browser storage');
+    notice('Server saving paused — export animations before reloading');
     return false;
   }
 }
@@ -703,10 +718,10 @@ $('#play-animation').addEventListener('click', () => {
 
 function persist(next = poses) {
   try {
-    localStorage.setItem(poseKey, JSON.stringify(next));
+    libraryStorage.setItem(poseKey, JSON.stringify(next));
     return true;
   } catch {
-    notice('Could not save in browser storage');
+    notice('Server saving paused — export poses before reloading');
     return false;
   }
 }

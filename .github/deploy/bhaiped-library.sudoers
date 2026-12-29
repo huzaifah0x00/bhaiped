@@ -1,0 +1,2 @@
+# Install as /etc/sudoers.d/bhaiped-library (root:root, mode 0440).
+bhaiped ALL=(root) NOPASSWD: /usr/bin/systemctl restart bhaiped-library.service, /usr/bin/systemctl stop bhaiped-library.service

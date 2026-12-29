@@ -8,6 +8,7 @@ on:
       - 'firmware/sim/model.xml'
       - 'firmware/sim/meshes/**'
       - '.github/workflows/servo-control.yml'
+      - '.github/deploy/**'
   push:
     branches: [main]
     paths:
@@ -16,6 +17,7 @@ on:
       - 'firmware/sim/model.xml'
       - 'firmware/sim/meshes/**'
       - '.github/workflows/servo-control.yml'
+      - '.github/deploy/**'
   workflow_dispatch:
 
 permissions:
@@ -39,6 +41,7 @@ jobs:
           sparse-checkout: |
             servo-control
             firmware/sim/meshes
+            .github/deploy
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -48,8 +51,14 @@ jobs:
         with:
           enable-cache: false
       - run: npm ci --no-audit --no-fund
-      - run: node --test web/*.test.js
+      - run: node --test web/*.test.js server/*.test.js
+      - run: python3 -m unittest discover -s ../.github/deploy -p 'test_*.py'
       - run: npm run build
+      - name: Bundle library API
+        run: |
+          mkdir dist/_server
+          cp server/start.js server/storage.js dist/_server/
+          printf '{"type":"module"}\n' > dist/_server/package.json
       - name: Publish to bhaiped.huzaifah.dev
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -69,3 +78,6 @@ jobs:
           base=https://bhaiped.huzaifah.dev
           test "$(curl -fsS --retry 3 "$base/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA"
           curl -fsS --retry 3 "$base/" | cmp - index.html
+          curl -fsS --retry 3 "$base/api/health?rev=$GITHUB_SHA" | python3 -c 'import json,os,sys; assert json.load(sys.stdin)["revision"] == os.environ["GITHUB_SHA"]'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/library")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/_server/start.js")" = 404
