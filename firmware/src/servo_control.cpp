@@ -4,6 +4,7 @@
 
 #ifdef ARDUINO_ARCH_ESP32
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 #include "gait.h"
 #include <mutex>
 #ifdef BIPED_OTA
@@ -16,10 +17,11 @@ namespace
 {
 const uint8_t LED_PIN = 2;
 const uint8_t NUM_CH = 16;
-const uint32_t TICK_MS = 20; // one servo frame at 50 Hz
+const uint32_t TICK_MS = 10; // one servo frame at 100 Hz
 
 ServoDriver *pca;
-const float *zero; // zero offsets
+const float *defaultZero; // compiled-in fallback offsets
+float zero[NUM_CH];       // active zero offsets (loaded from NVS if saved)
 
 float target[NUM_CH];  // commanded joint angle
 float current[NUM_CH]; // joint angle being output now, ramps toward target
@@ -124,6 +126,62 @@ String readState()
   return state;
 }
 
+const char ZERO_PREFS_NS[] = "biped-zero";
+
+void loadSavedOffsets()
+{
+  Preferences prefs;
+  if (!prefs.begin(ZERO_PREFS_NS, true))
+    return;
+  for (uint8_t ch = 0; ch < NUM_CH; ch++)
+  {
+    char key[4];
+    snprintf(key, sizeof(key), "z%u", ch);
+    if (prefs.isKey(key))
+    {
+      const float saved = prefs.getFloat(key, zero[ch]);
+      if (isfinite(saved))
+        zero[ch] = constrain(saved, -60.0f, 60.0f);
+    }
+  }
+  prefs.end();
+}
+
+void saveZeroOffset(uint8_t ch, float deg)
+{
+  zero[ch] = constrain(deg, -60.0f, 60.0f);
+  Preferences prefs;
+  if (prefs.begin(ZERO_PREFS_NS, false))
+  {
+    char key[4];
+    snprintf(key, sizeof(key), "z%u", ch);
+    prefs.putFloat(key, zero[ch]);
+    prefs.end();
+  }
+  target[ch] = clampToServoRange(ch, target[ch]);
+  current[ch] = clampToServoRange(ch, current[ch]);
+  if (enabled[ch])
+    output(ch);
+}
+
+void resetZeroOffsets()
+{
+  Preferences prefs;
+  if (prefs.begin(ZERO_PREFS_NS, false))
+  {
+    prefs.clear();
+    prefs.end();
+  }
+  for (uint8_t ch = 0; ch < NUM_CH; ch++)
+  {
+    zero[ch] = defaultZero[ch];
+    target[ch] = clampToServoRange(ch, target[ch]);
+    current[ch] = clampToServoRange(ch, current[ch]);
+    if (enabled[ch])
+      output(ch);
+  }
+}
+
 void stopGait()
 {
   // Also freeze an in-progress ramp to the start pose.
@@ -139,8 +197,23 @@ void handleLine(const char *line)
   if (line[0] == 'O') stopGait();
   int ch;
   float v;
+  float pose[8];
   char extra;
-  if (sscanf(line, "J %d %f %c", &ch, &v, &extra) == 2)
+  if (sscanf(line, "P %f %f %f %f %f %f %f %f %f %c",
+             &v, &pose[0], &pose[1], &pose[2], &pose[3],
+             &pose[4], &pose[5], &pose[6], &pose[7], &extra) == 9)
+  {
+    bool ok = isfinite(v);
+    for (int i = 0; i < 8; ++i)
+      ok &= isfinite(pose[i]);
+    if (ok)
+    {
+      speedDps = constrain(v, 1.0f, 1000.0f);
+      for (int i = 0; i < 8; ++i)
+        moveTo(joints[i], pose[i]);
+    }
+  }
+  else if (sscanf(line, "J %d %f %c", &ch, &v, &extra) == 2)
   {
     if (ch >= 0 && ch < NUM_CH && isfinite(v))
       moveTo(ch, v);
@@ -153,6 +226,15 @@ void handleLine(const char *line)
   {
     if (ch >= 0 && ch < NUM_CH)
       release(ch);
+  }
+  else if (sscanf(line, "Z %d %f %c", &ch, &v, &extra) == 2)
+  {
+    if (ch >= 0 && ch < NUM_CH && isfinite(v))
+      saveZeroOffset(ch, v);
+  }
+  else if (strcmp(line, "Z") == 0)
+  {
+    resetZeroOffsets();
   }
   else if (strcmp(line, "O") == 0)
   {
@@ -205,7 +287,7 @@ class GaitCallbacks : public NimBLECharacteristicCallbacks
   void onRead(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override
   {
     const std::lock_guard<std::mutex> lock(servoMutex);
-    uint8_t status[] = {3, gait.state};
+    uint8_t status[] = {4, gait.state};
     characteristic->setValue(status, sizeof(status));
   }
 };
@@ -234,7 +316,7 @@ void startBle()
   auto *service = server->createService(SERVICE_UUID);
   service->createCharacteristic(GAIT_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_AUTHEN |
                                NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 19)->setCallbacks(&gaitCallbacks);
-  service->createCharacteristic(COMMAND_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 31)->setCallbacks(&callbacks);
+  service->createCharacteristic(COMMAND_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_AUTHEN, 96)->setCallbacks(&callbacks);
   service->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_AUTHEN, 256)->setCallbacks(&callbacks);
   auto *advertising = NimBLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID);
@@ -295,7 +377,12 @@ void servoControl(ServoDriver &driver, const float zeroOffsets[16],
                   const float servoAngle[16])
 {
   pca = &driver;
-  zero = zeroOffsets;
+  defaultZero = zeroOffsets;
+  for (uint8_t ch = 0; ch < NUM_CH; ch++)
+    zero[ch] = zeroOffsets[ch];
+#ifdef ARDUINO_ARCH_ESP32
+  loadSavedOffsets();
+#endif
   pinMode(LED_PIN, OUTPUT);
 
   for (uint8_t ch = 0; ch < NUM_CH; ch++)

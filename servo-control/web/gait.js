@@ -51,7 +51,7 @@ export function playCommand(name, count, rateHz = 50, version = 3) {
   const percent = speedPercent(rateHz);
   const bytes = [0x10 + id, count, count >> 8];
   if (percent !== 100) {
-    if (version !== 3) throw Error('Update the ESP32 firmware for slower playback.');
+    if (version < 3) throw Error('Update the ESP32 firmware for slower playback.');
     bytes.push(percent);
   }
   return Uint8Array.from(bytes);
@@ -60,7 +60,7 @@ export function playCommand(name, count, rateHz = 50, version = 3) {
 export function gaitVersion(view) {
   if (view.byteLength !== 2) return null;
   const version = view.getUint8(0);
-  return version === 2 || version === 3 ? version : null;
+  return version >= 2 && version <= 4 ? version : null;
 }
 
 export function status(view) {

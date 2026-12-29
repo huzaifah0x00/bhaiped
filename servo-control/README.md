@@ -17,6 +17,12 @@ Use the joint selector, +/- buttons or up/down keys to adjust a pose; hold Shift
 
 Open **Share or import poses** in Saved poses. Choose all saved poses or the current pose, then click **Copy shown text** or select the export text manually. Paste incoming text into **Paste poses to preview**. The preview shows each pose that will be added and reports duplicates or invalid lines. Click **Add to library** to save the previewed poses. Each line uses the format `{0, 0, 0, 0, 0, 0, 0, 0}, // Pose name`. The angle order is hip roll, hip pitch, knee, ankle roll, first for the left leg and then for the right. Use **Add** beside a saved pose to put it in the animation.
 
+### Trace foot trajectories
+
+Turn on **Trace feet** below the simulator to follow the center of each sole while editing a pose or previewing a motion. Teal marks the left foot and orange marks the right. The side and top graphs plot height (Z) and lateral position (Y, positive to the left) against forward position (X) in world millimeters. Height is measured from the floor, including when **On stand** is enabled.
+
+**Clear trace** starts both paths at the current pose without moving the robot. Resetting the simulation, switching between floor and stand, or starting a preview also starts fresh. Each foot keeps up to 3,000 segments sampled at 50 Hz, skipping movements below 0.1 mm.
+
 ### Play a built-in gait
 
 Keep the robot supported. Connect and press **Walk**, **Pace** or **Rapid** under the simulator. Start with Walk at the default 1 second. Each button enables all eight leg servos, moves to the start pose, waits 0.75 seconds and plays once. A previously unpowered servo receives its start position immediately. The robot has no position feedback or fall detection.

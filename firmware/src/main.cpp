@@ -20,21 +20,62 @@ float currentAngle[16]; // last commanded angle per channel (before offset)
 
 // Calibration offsets in degrees, indexed by logical joint channel.
 const float ZERO_OFFSETS[16] = {
-    -6,  // 0  LEFT_HIP_ROLL
+    -11, // 0  LEFT_HIP_ROLL
     10,  // 1  LEFT_HIP
-    0, // 2  LEFT_KNEE
+    0,   // 2  LEFT_KNEE
     -40, // 3  LEFT_ANKLE (roll)
     0,
     0,
     0,
     0,   // 4-7 unused
     -20, // 8  RIGHT_HIP_ROLL
-    -13, // 9  RIGHT_HIP
+    -33, // 9  RIGHT_HIP
     -10, // 10 RIGHT_KNEE
-    -12, // 11 RIGHT_ANKLE (roll)
+    -25, // 11 RIGHT_ANKLE (roll)
 };
 
 const uint8_t LED_PIN = 2;
+const uint8_t BOOT_PIN = 0;
+
+bool waitBootButton(uint32_t ms)
+{
+  uint32_t start = millis();
+  while (millis() - start < ms)
+  {
+    if (digitalRead(BOOT_PIN) == LOW)
+      return true;
+    delay(10);
+  }
+  return false;
+}
+
+[[noreturn]] void enterPoseStudio()
+{
+  // Double-blink confirmation: entering Pose Studio (BLE + OTA) mode
+  for (int i = 0; i < 2; i++)
+  {
+    for (int j = 0; j < 2; j++)
+    {
+      digitalWrite(LED_PIN, HIGH);
+      delay(80);
+      digitalWrite(LED_PIN, LOW);
+      delay(80);
+    }
+    delay(250);
+  }
+  servoControl(pca, ZERO_OFFSETS, currentAngle);
+}
+
+void blinkLed(int count, uint32_t onMs, uint32_t offMs)
+{
+  for (int i = 0; i < count; i++)
+  {
+    digitalWrite(LED_PIN, HIGH);
+    delay(onMs);
+    digitalWrite(LED_PIN, LOW);
+    delay(offMs);
+  }
+}
 
 void setAngle(uint8_t ch, float deg)
 {
@@ -42,17 +83,6 @@ void setAngle(uint8_t ch, float deg)
   const float servoAngle = constrain(deg + offset, 0.0f, 180.0f);
   currentAngle[ch] = servoAngle - offset;
   pca.writeMicroseconds(ch, 500 + 2000 * servoAngle / 180);
-}
-
-void slowMove(uint8_t ch, float to, int durationMs)
-{
-  float from = currentAngle[ch];
-  int steps = max(1, durationMs / 20);
-  for (int i = 1; i <= steps; i++)
-  {
-    setAngle(ch, from + (to - from) * i / steps);
-    delay(20);
-  }
 }
 
 void setBasePosition()
@@ -68,87 +98,103 @@ void setBasePosition()
   setAngle(RIGHT_HIP_ROLL, 90);
 }
 
-// Joint angles from straight (0 = straight), same convention as the
-// servo-control web page. setPose adds 90 because setAngle wants 90 = straight.
+// Joint angles from straight (0 = straight), same convention as Pose Studio.
 struct Pose
 {
   float leftHipRoll, leftHip, leftKnee, leftAnkle;
   float rightHipRoll, rightHip, rightKnee, rightAnkle;
 };
 
-void setPose(const Pose &p, int durationMs = 1500)
+void setPose(const Pose &p, float speedDps = 20)
 {
   const uint8_t ch[8] = {LEFT_HIP_ROLL, LEFT_HIP, LEFT_KNEE, LEFT_ANKLE,
                          RIGHT_HIP_ROLL, RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE};
   const float to[8] = {p.leftHipRoll, p.leftHip, p.leftKnee, p.leftAnkle,
                        p.rightHipRoll, p.rightHip, p.rightKnee, p.rightAnkle};
-  float from[8];
-  for (int j = 0; j < 8; j++)
-    from[j] = currentAngle[ch[j]];
+  const float maxDelta = speedDps * 0.01f; // 10 ms tick (100 Hz)
+  uint32_t lastTick = millis();
 
-  uint32_t start = millis();
   for (;;)
   {
-    // Fraction of the move done, by the clock, so the I2C writes don't stretch the move.
-    float t = durationMs > 0 ? (millis() - start) / (float)durationMs : 1;
-    if (t > 1)
-      t = 1;
+    if (millis() - lastTick < 10)
+    {
+      delay(1);
+      continue;
+    }
+    lastTick = millis();
+
+    bool done = true;
     for (int j = 0; j < 8; j++)
-      setAngle(ch[j], from[j] + (90 + to[j] - from[j]) * t);
-    if (t >= 1)
+    {
+      float target = constrain(90.0f + to[j], -ZERO_OFFSETS[ch[j]], 180.0f - ZERO_OFFSETS[ch[j]]);
+      float diff = target - currentAngle[ch[j]];
+      if (fabsf(diff) <= maxDelta)
+      {
+        setAngle(ch[j], target);
+      }
+      else
+      {
+        setAngle(ch[j], currentAngle[ch[j]] + (diff > 0 ? maxDelta : -maxDelta));
+        done = false;
+      }
+    }
+    if (done)
       break;
-    delay(20); // one servo frame at 50 Hz
   }
-}
-
-const Pose STANDING_POSE = {
-    0, -30, 0, 0, // left:  hip roll, hip, knee, ankle
-    0, 30, 0, 0   // right: hip roll, hip, knee, ankle
-};
-
-void setStandingPosition()
-{
-  setPose(STANDING_POSE);
-}
-
-void setLeanLeftPosition()
-{
-  setPose({10, -15, 5, -10, 10, 45, -45, -10});
 }
 
 void walk()
 {
   // Right step
-  setPose({15, 0, 0, -15, 20, 0, 0, -20});
-  setPose({0, 0, 0, -25, 20, 0, 0, -20});
-  setPose({0, 0, 0, -25, 15, 35, -35, -25});
-  delay(10000);
-  setPose({0, 0, 0, 0, 0, 35, -35, 20});
-  setPose({0, 0, 0, 0, 0, 0, 0, 20});
-  setPose({});
+  digitalWrite(LED_PIN, LOW);
+  setPose({15, 0, 0, -15, 19, -20, 20, -19}, 10); // Shift onto left
+  delay(100);
+  digitalWrite(LED_PIN, HIGH);
+  setPose({0, 0, 0, -15, 4, -20, 20, -12}, 20);   // Lift right
+  setPose({0, 0, 0, -15, 4, 35, -35, -12}, 48);   // Step right forward
+  setPose({15, 0, 0, -15, 19, 35, -35, -19}, 20); // Lower right
+  delay(100);
 
   // Left step
-  setPose({-20, 0, 0, 20, -15, 0, 0, 15});
-  setPose({-20, 0, 0, 20, 0, 0, 0, 25});
-  setPose({-15, -35, 35, 25, 0, 0, 0, 25});
-  delay(10000);
-  setPose({0, -35, 35, -20, 0, 0, 0, 0});
-  setPose({0, 0, 0, -20, 0, 0, 0, 0});
-  setPose({});
+  digitalWrite(LED_PIN, LOW);
+  setPose({-24, 20, -20, 24, -20, 0, 0, 20}, 10); // Shift onto right
+  delay(100);
+  digitalWrite(LED_PIN, HIGH);
+  setPose({-9, 20, -20, 19, -5, 0, 0, 20}, 20);   // Lift left
+  setPose({-9, -35, 35, 19, -5, 0, 0, 20}, 48);   // Step left forward
+  setPose({-24, -35, 35, 24, -20, 0, 0, 20}, 20); // Lower left
+  delay(100);
 }
 
 void setup()
 {
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BOOT_PIN, INPUT_PULLUP);
+  digitalWrite(LED_PIN, LOW);
+
   Wire.begin();
   pca.begin();
 
-  // delay(1000);
-  // setBasePosition();
-  // delay(5000);
-  // walk();
+  // 1. Boot wait (4 s, servos off): slow blink (1 Hz).
+  //    Press BOOT button during this window to enter Pose Studio (BLE + OTA) mode.
+  for (int i = 0; i < 4; i++)
+  {
+    digitalWrite(LED_PIN, HIGH);
+    if (waitBootButton(500))
+      enterPoseStudio();
+    digitalWrite(LED_PIN, LOW);
+    if (waitBootButton(500))
+      enterPoseStudio();
+  }
+
+  // 2. Standalone walk mode (no Wi-Fi/BLE): move to base 0, hold 3 s, 5 fast blinks
+  setBasePosition();
+  digitalWrite(LED_PIN, HIGH);
+  delay(3000);
+  blinkLed(5, 100, 100);
 }
 
 void loop()
 {
-  servoControl(pca, ZERO_OFFSETS, currentAngle);
+  walk();
 }

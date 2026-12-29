@@ -31,6 +31,19 @@ class SimulationPanel extends WorkspacePanel {
             Drag to orbit <span>·</span> Scroll to zoom
           </div>
           <div class="view-actions">
+            <div class="cam-presets" role="group" aria-label="Camera views">
+              <button class="cam-button active" data-cam="3d" aria-pressed="true" title="3D perspective view">3D</button>
+              <button class="cam-button" data-cam="top" aria-pressed="false" title="Top-down track view">Top</button>
+              <button class="cam-button" data-cam="side" aria-pressed="false" title="Side clearance view">Side</button>
+            </div>
+            <button
+              id="follow-camera"
+              class="cam-button"
+              aria-pressed="false"
+              title="Follow robot position in floor mode"
+            >
+              Follow
+            </button>
             <button
               id="reset-sim"
               class="icon-button"
@@ -61,6 +74,14 @@ class SimulationPanel extends WorkspacePanel {
             <i></i>
           </div>
           <div class="view-options">
+            <label class="toggle-label" title="Trace both sole centers in the simulation">
+              <input id="foot-trace-toggle" type="checkbox" aria-controls="foot-trace-panel">
+              <span class="toggle"></span> Trace feet
+            </label>
+            <label class="toggle-label" title="Show the virtual M5 10 mm track and score simulated footprints">
+              <input id="m5-track-toggle" type="checkbox">
+              <span class="toggle"></span> M5 track
+            </label>
             <label class="toggle-label" title="Fix the pelvis above the floor">
               <input id="supported" type="checkbox">
               <span class="toggle"></span> On stand
@@ -71,6 +92,90 @@ class SimulationPanel extends WorkspacePanel {
             </label>
           </div>
         </div>
+        <section id="foot-trace-panel" aria-label="Foot trajectories" hidden>
+          <div class="trace-header">
+            <strong>Sole centers · mm</strong>
+            <span class="trace-key" data-foot="left">Left</span>
+            <span class="trace-key" data-foot="right">Right</span>
+            <button id="clear-foot-trace" class="text-button" type="button">Clear trace</button>
+          </div>
+          <div class="trace-plots">
+            <figure>
+              <figcaption>Side · Height (Z)</figcaption>
+              <canvas id="trace-side" role="img" aria-label="Sole height versus forward position in millimeters"></canvas>
+            </figure>
+            <figure>
+              <figcaption>Top · Lateral (Y)</figcaption>
+              <canvas id="trace-top" role="img" aria-label="Lateral versus forward sole position in millimeters, positive to the left"></canvas>
+            </figure>
+          </div>
+        </section>
+        <section id="m5-panel" class="m5-panel" aria-label="M5 virtual track and footprint scoring" hidden>
+          <div class="section-title">
+            <div class="m5-head-left">
+              <h3>M5 virtual track</h3>
+              <span id="m5-status" class="badge">READY</span>
+            </div>
+            <button id="m5-reset" class="text-button" title="Re-anchor track origin to current pose and clear footprints">
+              Re-anchor &amp; clear
+            </button>
+          </div>
+          <p id="m5-stand-note" class="microcopy" hidden>
+            Switch off <strong>On stand</strong> to place the robot on the virtual M5 floor track.
+          </p>
+          <div id="m5-body">
+            <div class="m5-config">
+              <label>First foot
+                <select id="m5-first-foot">
+                  <option value="right" selected>Right</option>
+                  <option value="left">Left</option>
+                </select>
+              </label>
+              <label>Stride (mm)
+                <input id="m5-stride" type="number" min="10" max="100" step="5" value="30">
+              </label>
+              <label>Steps
+                <input id="m5-steps" type="number" min="1" max="12" step="1" value="6">
+              </label>
+            </div>
+            <div class="m5-summary">
+              <div class="m5-stat">
+                <span>Steps</span>
+                <strong id="m5-completed">0 / 6</strong>
+              </div>
+              <div class="m5-stat">
+                <span>Mean error</span>
+                <strong id="m5-mean-error">—</strong>
+              </div>
+              <div class="m5-stat">
+                <span>Live lift (L / R)</span>
+                <strong id="m5-live-lift">0.0 / 0.0 mm</strong>
+              </div>
+              <div class="m5-stat">
+                <span>Yaw drift</span>
+                <strong id="m5-yaw-drift">0.0°</strong>
+              </div>
+            </div>
+            <div id="m5-alert" class="m5-alert" role="status" hidden></div>
+            <div class="m5-table-wrap">
+              <table class="m5-table">
+                <thead>
+                  <tr>
+                    <th>Step</th>
+                    <th>Target</th>
+                    <th>Δx / Δy</th>
+                    <th>Error e</th>
+                    <th>Peak lift</th>
+                  </tr>
+                </thead>
+                <tbody id="m5-steps-body"></tbody>
+              </table>
+            </div>
+            <p class="microcopy">
+              Virtual 10 mm grid anchored to starting toe positions. Footprint stamps drop when a lifted foot (&ge;3 mm) settles on the floor.
+            </p>
+          </div>
+        </section>
         <section class="gait-panel" aria-label="Gait playback">
           <div class="section-title">
             <h2>Play on robot</h2>
@@ -287,6 +392,23 @@ class RobotControls extends WorkspacePanel {
             Individual servo power <span>ADVANCED</span>
           </summary>
           <div id="power-list" class="power-list"></div>
+        </details>
+        <details class="joint-details" id="zero-offsets-details">
+          <summary>
+            Zero offsets <span>CALIBRATION</span>
+          </summary>
+          <p class="microcopy" id="offsets-help">
+            Connect the robot to view or adjust saved servo zero offsets.
+          </p>
+          <div class="joint-table-head">
+            <span>JOINT</span>
+            <span>LEFT</span>
+            <span>RIGHT</span>
+          </div>
+          <div id="offset-inputs"></div>
+          <button id="reset-offsets" class="button secondary" style="width:100%;margin-top:8px" disabled>
+            Reset to firmware defaults
+          </button>
         </details>
       </section>
     `;

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The shared MuJoCo package creates Embind invokers with new Function.
+     Only bundled scripts are loaded. Network access lives in the main process. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'"
+    />
+    <title>Bhai-ped Studio</title>
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <section id="stage">
+        <div id="viewport"></div>
+        <div id="tools"></div>
+        <div id="markers"></div>
+        <div id="handle"></div>
+        <div id="loading">Loading MuJoCo…</div>
+      </section>
+      <aside></aside>
+    </main>
+    <footer></footer>
+    <dialog></dialog>
+    <div id="notice" role="status" hidden></div>
+    <script type="module" src="/src/editor.js"></script>
+  </body>
+</html>

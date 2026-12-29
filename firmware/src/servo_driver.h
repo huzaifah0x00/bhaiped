@@ -20,7 +20,7 @@ public:
     {
       driver->begin();
       driver->setOscillatorFrequency(27000000);
-      driver->setPWMFreq(50);
+      driver->setPWMFreq(100);
       for (uint8_t ch = 0; ch < 16; ch++)
         driver->setPWM(ch, 0, 4096);
     }

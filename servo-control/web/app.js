@@ -1,5 +1,6 @@
 import { openLibrary } from './storage.js';
 import { Simulator } from './simulator.js';
+import { bindFootTrace } from './foot-trace.js';
 import { gaitControls } from './gait-controls.js';
 import { gaitVersion } from './gait.js';
 import { linkedPresets, linkedNudge } from './motion.js';
@@ -26,8 +27,9 @@ const GAIT = '4f994a03-0900-4e16-91e2-1dd106e5f87d';
 let draft = Array(8).fill(0), leg = 'left', selected = 0;
 const jointLimits = channels.map(ch => ch === 9 ? [-45, 90] : [-90, 90]);
 let limits = jointLimits;
-let powered = Array(8).fill(false), robotTargets = null;
-let device = null, writer = null, stateReader = null, live = false;
+let powered = Array(8).fill(false), robotTargets = null, robotOffsets = Array(8).fill(0);
+let device = null, writer = null, stateReader = null, live = false, batchPose = false;
+const poseCommand = (speed, deg) => `P ${speed} ${deg.join(' ')}`;
 let flushing = null, robotIo = Promise.resolve(), robotPlayback = null;
 let pending = new Map();
 const encoder = new TextEncoder();
@@ -37,7 +39,8 @@ const angle = value => `${value > 0 ? '+' : ''}${Number(value.toFixed(1))}°`;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const round = value => Math.round(value * 10) / 10;
 
-const sim = new Simulator($('#viewport'), renderTorque);
+const sim = new Simulator($('#viewport'), renderTorque, renderM5Track);
+bindFootTrace(sim, $('#foot-trace-panel'), $('#foot-trace-toggle'));
 sim.init().then(() => { $('#sim-status').innerHTML = '<i></i> Simulation ready'; $('#sim-status').classList.add('ready'); sim.setPose(draft); renderAnimation(); }).catch(error => {
   $('#sim-status').textContent = 'Simulation unavailable'; $('#view-error').hidden = false;
   $('#view-error').textContent = `Could not load the model: ${error.message}. Start the app with npm run dev from servo-control/.`;
@@ -61,7 +64,12 @@ function applyLinked(selection, delta) {
   draft = next;
   sim.setPose(draft); renderEditor();
   saveRecording();
-  for (const [i] of selection) if (live && powered[i]) enqueue(`j${channels[i]}`, `J ${channels[i]} ${draft[i]}`);
+  if (live && batchPose && selection.length > 1 && powered.every(Boolean)) {
+    for (const key of pending.keys()) if (key.startsWith('j')) pending.delete(key);
+    enqueue('jpose', poseCommand(clamp(Number($('#speed').value) || Number($('#speed').defaultValue), 1, 1000), draft));
+  } else {
+    for (const [i] of selection) if (live && powered[i]) enqueue(`j${channels[i]}`, `J ${channels[i]} ${draft[i]}`);
+  }
 }
 function renderLinked(focusIndex = null, focusDirection = false) {
   $('#linked-joints').replaceChildren(...[0, 4, 1, 5, 2, 6, 3, 7].map(i => {
@@ -113,7 +121,7 @@ function renderEditor() {
   }));
   $('#selected-joint').textContent = `${leg === 'both' ? 'BOTH' : leg.toUpperCase()} ${joints[selected].toUpperCase()}`;
   $('#selected-value').textContent = leg === 'both' ? `${angle(draft[selected])} / ${angle(draft[selected + 4])}` : angle(draft[selected + (leg === 'right' ? 4 : 0)]);
-  document.querySelectorAll('.joint-value').forEach(el => { const i = Number(el.dataset.index); if (document.activeElement !== el) el.value = draft[i]; el.min = limits[i][0]; el.max = limits[i][1]; });
+  $('#joint-inputs').querySelectorAll('.joint-value').forEach(el => { const i = Number(el.dataset.index); if (document.activeElement !== el) el.value = draft[i]; el.min = limits[i][0]; el.max = limits[i][1]; });
   const linking = $('#linked-mode').checked;
   $('#editor-panel').classList.toggle('linking', linking);
   $('#link-body').hidden = !linking;
@@ -137,6 +145,67 @@ $('#joint-inputs').replaceChildren(...joints.map((name, j) => {
   const row = document.createElement('div'); row.className = 'joint-row'; const title = document.createElement('span'); title.textContent = name; row.append(title);
   [j, j + 4].forEach(i => { const input = document.createElement('input'); input.type = 'number'; input.step = '.5'; input.className = 'joint-value'; input.dataset.index = i; input.setAttribute('aria-label', jointLabels[i] + ' degrees'); input.addEventListener('change', () => { if (input.value === '' || !Number.isFinite(input.valueAsNumber)) { input.value = draft[i]; return; } updateDraft(i, input.valueAsNumber); input.value = draft[i]; }); row.append(input); }); return row;
 }));
+let savingOffsets = false;
+function renderOffsets(force = false) {
+  // Gait playback makes the entire panel inert, including during its final state read.
+  const editable = Boolean(writer && batchPose && !robotPlayback);
+  const help = $('#offsets-help');
+  if (!writer) help.textContent = 'Connect the robot to view or adjust saved servo zero offsets.';
+  else if (!batchPose) help.textContent = 'Showing robot offsets (read-only). Update ESP32 firmware to edit them here.';
+  else help.textContent = 'Changes move enabled servos immediately and save to ESP32 flash across reboots.';
+  document.querySelectorAll('.offset-value').forEach(el => {
+    const i = Number(el.dataset.index);
+    if (force || !editable || document.activeElement !== el) el.value = writer ? robotOffsets[i] : '';
+    el.disabled = !editable;
+    el.readOnly = savingOffsets;
+  });
+  $('#reset-offsets').disabled = !editable || savingOffsets;
+}
+$('#offset-inputs').replaceChildren(...joints.map((name, j) => {
+  const row = document.createElement('div'); row.className = 'joint-row'; const title = document.createElement('span'); title.textContent = name; row.append(title);
+  [j, j + 4].forEach(i => {
+    const input = document.createElement('input');
+    input.type = 'number'; input.min = '-60'; input.max = '60'; input.step = '0.5'; input.className = 'offset-value'; input.dataset.index = i; input.disabled = true;
+    input.setAttribute('aria-label', jointLabels[i] + ' zero offset degrees');
+    input.addEventListener('change', () => {
+      if (input.value === '' || !Number.isFinite(input.valueAsNumber)) { input.value = robotOffsets[i]; return; }
+      saveOffsets(input, i, round(clamp(input.valueAsNumber, -60, 60)));
+    });
+    row.append(input);
+  });
+  return row;
+}));
+$('#reset-offsets').addEventListener('click', () => saveOffsets());
+async function saveOffsets(input, i, next) {
+  if (!writer || !batchPose || robotPlayback || gait.locked() || savingOffsets) return;
+  const connection = writer, reader = stateReader;
+  const command = input ? `Z ${channels[i]} ${next}` : 'Z';
+  savingOffsets = true;
+  renderOffsets();
+  if (input) input.value = next;
+  notice('Updating zero offsets…');
+  try {
+    const state = await withRobotIo(async () => {
+      if (writer !== connection) return;
+      await connection.writeValueWithResponse(encoder.encode(command));
+      if (stateReader === reader) return reader.readValue();
+    });
+    if (!state || stateReader !== reader) return;
+    // A successful BLE write alone doesn't mean the firmware accepted the command.
+    const [, , offsets] = parseState(new TextDecoder().decode(state));
+    recordOffsets(offsets);
+    if (!input) notice('Reset zero offsets to firmware defaults');
+    else if (robotOffsets[i] === next) notice(`Robot confirmed ${jointLabels[i]} zero offset (${angle(next)})`);
+    else notice(`Robot reported ${angle(robotOffsets[i])} for ${jointLabels[i]} instead of ${angle(next)}`);
+  } catch (error) {
+    if (writer === connection) notice(`Could not confirm zero offsets: ${error.message}`);
+  } finally {
+    if (writer === connection) {
+      savingOffsets = false;
+      renderOffsets(true);
+    }
+  }
+}
 $('#reset-pose').addEventListener('click', () => { channels.forEach((_, i) => updateDraft(i, 0)); notice('Draft set to straight'); });
 
 function enqueue(key, line) { if (!writer) return; pending.delete(key); pending.set(key, line); flush(); }
@@ -169,11 +238,16 @@ function parseState(text) {
 }
 function recordState([targets, on, offsets]) {
   robotTargets = channels.map(ch => targets[ch]); powered = channels.map(ch => Boolean(on[ch]));
+  recordOffsets(offsets);
+}
+function recordOffsets(offsets) {
+  robotOffsets = channels.map(ch => offsets[ch]);
   limits = channels.map((ch, i) => {
     const [min, max] = jointLimits[i];
     return [Math.max(min, -90 - offsets[ch]), Math.min(max, 90 - offsets[ch])];
   });
   renderEditor();
+  renderOffsets();
 }
 function setLive(value) {
   live = Boolean(value && writer); $('#live-control').checked = live;
@@ -187,10 +261,12 @@ function setConnected(connected) {
   ['all-off', 'apply', 'read-pose', 'live-control'].forEach(id => $(`#${id}`).disabled = !connected);
   renderPlaybackControls();
   renderPower();
+  renderOffsets();
 }
 function disconnected() { disconnect(); }
 function disconnect(error) {
-  const previous = device; device = writer = stateReader = null; pending.clear(); setLive(false); powered.fill(false); robotTargets = null;
+  savingOffsets = false;
+  const previous = device; device = writer = stateReader = null; batchPose = false; pending.clear(); setLive(false); powered.fill(false); robotTargets = null; robotOffsets.fill(0); limits = jointLimits;
   gait.connect(null, false);
   finishRobotAnimation();
   if (previous) { previous.removeEventListener('gattserverdisconnected', disconnected); if (previous.gatt.connected) previous.gatt.disconnect(); }
@@ -212,7 +288,7 @@ $('#connect').addEventListener('click', async () => {
     const version = gaitChannel && gaitVersion(await gaitChannel.readValue());
     const value = await state.readValue();
     if (device !== selectedDevice) return;
-    recordState(parseState(new TextDecoder().decode(value))); writer = command; stateReader = state; setConnected(true); setLive(false);
+    recordState(parseState(new TextDecoder().decode(value))); writer = command; stateReader = state; batchPose = version >= 4; setConnected(true); setLive(false);
     gait.connect(gaitChannel, true, version);
     notice('Connected. Draft is unchanged; live control is off.');
   } catch (error) { if (error.name !== 'NotFoundError') { disconnect(error); } }
@@ -222,8 +298,16 @@ $('#live-control').addEventListener('change', e => { setLive(e.target.checked); 
 $('#apply').addEventListener('click', () => {
   if (!writer) return;
   if (draft.some((v, i) => v < limits[i][0] || v > limits[i][1])) { notice('A draft angle is outside the connected robot limits. Adjust it first.'); return; }
-  pending.clear(); enqueue('speed', `V ${Number($('#speed').value)}`);
-  channels.forEach((ch, i) => { powered[i] = true; enqueue(`j${ch}`, `J ${ch} ${draft[i]}`); }); renderPower(); notice('Sending pose to robot');
+  const speed = clamp(Number($('#speed').value) || Number($('#speed').defaultValue), 1, 1000);
+  pending.clear();
+  if (batchPose) {
+    powered.fill(true);
+    enqueue('pose', poseCommand(speed, draft));
+  } else {
+    enqueue('speed', `V ${speed}`);
+    channels.forEach((ch, i) => { powered[i] = true; enqueue(`j${ch}`, `J ${ch} ${draft[i]}`); });
+  }
+  renderPower(); notice('Sending pose to robot');
 });
 $('#read-pose').addEventListener('click', async () => {
   if (!stateReader) return;
@@ -243,7 +327,7 @@ function renderPower() {
     button.textContent = `${jointLabels[i]} · ${powered[i] ? 'ON — release' : 'OFF — enable'}`;
     button.addEventListener('click', () => {
       if (!writer) return;
-      if (powered[i]) { pending.delete(`j${ch}`); enqueue(`p${ch}`, `O ${ch}`); powered[i] = false; }
+      if (powered[i]) { pending.delete(`j${ch}`); pending.delete('jpose'); pending.delete('pose'); enqueue(`p${ch}`, `O ${ch}`); powered[i] = false; }
       else { if (draft[i] < limits[i][0] || draft[i] > limits[i][1]) { notice('Draft angle exceeds this joint’s limits'); return; } enqueue(`p${ch}`, `J ${ch} ${draft[i]}`); powered[i] = true; }
       renderPower();
     }); return button;
@@ -573,6 +657,7 @@ function finishRobotAnimation(message) {
   $('#animation-status').hidden = true;
   renderAnimation();
   renderPower();
+  renderOffsets();
   if (message) notice(message);
 }
 
@@ -595,6 +680,7 @@ $('#play-robot-animation').addEventListener('click', async () => {
   setLive(false);
   renderAnimation();
   renderPower();
+  renderOffsets();
   status.textContent = 'Reading robot targets';
   status.hidden = false;
 
@@ -617,27 +703,42 @@ $('#play-robot-animation').addEventListener('click', async () => {
     let index = 0;
     while (active() && index < steps.length) {
       const pose = steps[index];
+      const stepSpeed = pose.speed ?? defaultSpeed;
       status.textContent = `Sending ${pose.name} to robot (${index + 1}/${steps.length})`;
-      await write(`V ${pose.speed ?? defaultSpeed}`);
-      if (!active()) return;
-      // Rebase unfinished moves at the previous speed before switching rates.
-      // This also handles negative holds that interrupt the preceding step.
-      const changedAt = performance.now();
-      for (const move of moves) {
-        const travelled = Math.max(0, changedAt - move.start) * degreesPerMs;
-        move.from += clamp(move.target - move.from, -travelled, travelled);
-        move.start = changedAt;
-      }
-      degreesPerMs = (pose.speed ?? defaultSpeed) / 1000;
-      for (const [i, channel] of channels.entries()) {
-        const move = moves[i];
-        const travelled = Math.max(0, performance.now() - move.start) * degreesPerMs;
-        const from = move.from + clamp(move.target - move.from, -travelled, travelled);
-        const target = pose.deg[i];
-        await write(`J ${channel} ${target}`);
+      if (batchPose) {
+        await write(poseCommand(stepSpeed, pose.deg));
         if (!active()) return;
-        moves[i] = { from: powered[i] ? from : target, target, start: performance.now() };
-        powered[i] = true;
+        const sentAt = performance.now();
+        for (let i = 0; i < channels.length; i++) {
+          const move = moves[i];
+          const travelled = Math.max(0, sentAt - move.start) * degreesPerMs;
+          const from = move.from + clamp(move.target - move.from, -travelled, travelled);
+          moves[i] = { from: powered[i] ? from : pose.deg[i], target: pose.deg[i], start: sentAt };
+          powered[i] = true;
+        }
+        degreesPerMs = stepSpeed / 1000;
+      } else {
+        await write(`V ${stepSpeed}`);
+        if (!active()) return;
+        // Rebase unfinished moves at the previous speed before switching rates.
+        // This also handles negative holds that interrupt the preceding step.
+        const changedAt = performance.now();
+        for (const move of moves) {
+          const travelled = Math.max(0, changedAt - move.start) * degreesPerMs;
+          move.from += clamp(move.target - move.from, -travelled, travelled);
+          move.start = changedAt;
+        }
+        degreesPerMs = stepSpeed / 1000;
+        for (const [i, channel] of channels.entries()) {
+          const move = moves[i];
+          const travelled = Math.max(0, performance.now() - move.start) * degreesPerMs;
+          const from = move.from + clamp(move.target - move.from, -travelled, travelled);
+          const target = pose.deg[i];
+          await write(`J ${channel} ${target}`);
+          if (!active()) return;
+          moves[i] = { from: powered[i] ? from : target, target, start: performance.now() };
+          powered[i] = true;
+        }
       }
       const arrival = Math.max(...moves.map(move => move.start + Math.abs(move.target - move.from) / degreesPerMs));
       const hold = index === steps.length - 1 ? Math.max(0, pose.hold) : pose.hold;
@@ -673,6 +774,8 @@ $('#play-animation').addEventListener('click', () => {
     return;
   }
   if (!animation.length || !validHolds()) return;
+  sim.resetFootTrace();
+  if ($('#m5-track-toggle').checked && !$('#supported').checked) sim.resetTrack();
   const steps = resolveSteps(animation);
   const repeat = $('#loop-animation').checked;
   const status = $('#animation-status');
@@ -907,7 +1010,136 @@ $('#pose-form').addEventListener('submit', event => {
 });
 $('#reset-sim').addEventListener('click', () => { if (!sim.model) return; stopAnimation(); sim.reset(); notice('Simulation reset; draft unchanged'); });
 $('#reset-camera').addEventListener('click', () => sim.resetCamera());
-$('#supported').addEventListener('change', event => { if (!sim.model) { event.target.checked = false; return; } try { sim.loadScene(event.target.checked); $('#mode-label').textContent = event.target.checked ? 'ON STAND' : 'ON FLOOR'; } catch (error) { notice(`Could not switch model: ${error.message}`); } });
+document.querySelector('.cam-presets').addEventListener('click', event => {
+  const button = event.target.closest('[data-cam]');
+  if (!button) return;
+  const view = button.dataset.cam;
+  document.querySelectorAll('.cam-presets [data-cam]').forEach(b => {
+    const active = b === button;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', active);
+  });
+  sim.setCameraView(view);
+});
+$('#follow-camera').addEventListener('click', event => {
+  const button = event.currentTarget;
+  const next = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', next);
+  button.classList.toggle('active', next);
+  sim.setFollowRobot(next);
+});
+function syncM5StandState() {
+  const onStand = $('#supported').checked;
+  $('#m5-stand-note').hidden = !onStand;
+  $('#m5-body').hidden = onStand;
+}
+$('#m5-track-toggle').addEventListener('change', event => {
+  const on = event.target.checked;
+  $('#m5-panel').hidden = !on;
+  syncM5StandState();
+  sim.setTrackVisible(on);
+});
+$('#m5-reset').addEventListener('click', () => {
+  if (!sim.model || $('#supported').checked) return;
+  sim.resetTrack();
+  notice('Virtual M5 track re-anchored to current pose');
+});
+function applyM5Config() {
+  const steps = clamp(Math.round(Number($('#m5-steps').value) || 6), 1, 12);
+  const strideMm = clamp(Number($('#m5-stride').value) || 30, 10, 100);
+  const firstFoot = $('#m5-first-foot').value === 'left' ? 'left' : 'right';
+  $('#m5-steps').value = steps;
+  $('#m5-stride').value = strideMm;
+  sim.setTrackConfig({ steps, strideMm, firstFoot });
+}
+for (const id of ['#m5-first-foot', '#m5-stride', '#m5-steps']) {
+  $(id).addEventListener('change', applyM5Config);
+}
+function signedMm(v) { return `${v >= 0 ? '+' : ''}${v.toFixed(1)}`; }
+let lastM5AlertKey = '';
+let lastM5TableKey = '';
+function renderM5Track(snap) {
+  if (!snap || $('#m5-panel').hidden) return;
+  const badge = $('#m5-status');
+  badge.className = `badge ${snap.status}`;
+  badge.textContent = snap.status.toUpperCase();
+
+  const completedEl = $('#m5-completed');
+  completedEl.textContent = `${snap.completed} / ${snap.totalSteps}`;
+  completedEl.className = snap.fallen ? 'bad' : snap.completed >= snap.totalSteps ? 'good' : '';
+
+  const errEl = $('#m5-mean-error');
+  errEl.textContent = snap.meanErrorMm === null ? '—' : `${snap.meanErrorMm.toFixed(1)} mm`;
+  errEl.className = snap.meanErrorMm === null ? '' : snap.meanErrorMm <= 5 ? 'good' : snap.meanErrorMm <= 12 ? 'warn' : 'bad';
+
+  const liftEl = $('#m5-live-lift');
+  if (snap.live) {
+    const l = snap.live.left.liftMm, r = snap.live.right.liftMm;
+    liftEl.textContent = `${l.toFixed(1)} / ${r.toFixed(1)} mm`;
+    liftEl.className = Math.max(l, r) >= 10 ? 'good' : '';
+    const yaw = snap.live.yawDriftDeg;
+    const yawEl = $('#m5-yaw-drift');
+    yawEl.textContent = `${yaw >= 0 ? '+' : ''}${yaw.toFixed(1)}°`;
+    yawEl.className = Math.abs(yaw) > 15 ? 'warn' : '';
+  }
+
+  const alertKey = `${snap.fallen}:${snap.fallenAtStep}:${snap.fallReason ?? ''}:${snap.wrongFirstFoot ?? ''}:${snap.config.firstFoot}`;
+  if (alertKey !== lastM5AlertKey) {
+    lastM5AlertKey = alertKey;
+    const alert = $('#m5-alert');
+    if (snap.fallen) {
+      alert.hidden = false;
+      alert.className = 'm5-alert fallen';
+      alert.replaceChildren(document.createTextNode(
+        `Fell after step ${snap.fallenAtStep} (${snap.fallReason}). Post-fall contacts are excluded from the score.`
+      ));
+    } else if (snap.wrongFirstFoot) {
+      const detected = snap.wrongFirstFoot;
+      const expected = snap.config.firstFoot;
+      alert.hidden = false;
+      alert.className = 'm5-alert';
+      const msg = document.createElement('span');
+      msg.textContent = `${detected === 'left' ? 'Left' : 'Right'} foot stepped first, but track expects ${expected}.`;
+      const flip = document.createElement('button');
+      flip.type = 'button';
+      flip.className = 'button secondary';
+      flip.textContent = `Switch to ${detected === 'left' ? 'Left' : 'Right'}`;
+      flip.addEventListener('click', () => {
+        $('#m5-first-foot').value = detected;
+        applyM5Config();
+      });
+      alert.replaceChildren(msg, flip);
+    } else {
+      alert.hidden = true;
+      alert.replaceChildren();
+    }
+  }
+
+  const tableKey = `${snap.config.steps}:${snap.config.strideMm}:${snap.config.firstFoot}:${snap.stepResults.map(r => r ? r.id : '-').join(',')}`;
+  if (tableKey !== lastM5TableKey) {
+    lastM5TableKey = tableKey;
+    $('#m5-steps-body').replaceChildren(...snap.targets.map((target, index) => {
+      const res = snap.stepResults[index];
+      const tr = document.createElement('tr');
+      const td = text => { const cell = document.createElement('td'); cell.textContent = text; return cell; };
+      if (!res) {
+        tr.className = 'pending';
+        tr.append(td(target.label), td(`${target.forwardMm} mm`), td('—'), td('—'), td('—'));
+        return tr;
+      }
+      tr.className = `hit${res.lowLift ? ' low-lift' : ''}${res.errorMm > 10 ? ' high-err' : ''}`;
+      tr.append(
+        td(target.label),
+        td(`${target.forwardMm} mm`),
+        td(`${signedMm(res.dxMm)} / ${signedMm(res.dyMm)}`),
+        td(`${res.errorMm.toFixed(1)} mm`),
+        td(`${res.peakLiftMm.toFixed(1)} mm${res.lowLift ? ' !' : ''}`),
+      );
+      return tr;
+    }));
+  }
+}
+$('#supported').addEventListener('change', event => { if (!sim.model) { event.target.checked = false; return; } try { sim.loadScene(event.target.checked); $('#mode-label').textContent = event.target.checked ? 'ON STAND' : 'ON FLOOR'; syncM5StandState(); } catch (error) { notice(`Could not switch model: ${error.message}`); } });
 $('#torque-toggle').addEventListener('change', event => { sim.setTorqueVisible(event.target.checked); $('#torque-panel').hidden = !event.target.checked; });
 let lastTorqueRender = 0;
 function renderTorque(values) {

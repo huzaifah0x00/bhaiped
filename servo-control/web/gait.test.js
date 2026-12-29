@@ -47,6 +47,7 @@ test('normal speed keeps legacy commands, slower playback requires rate support'
   assert.deepEqual([...playCommand('walk', 50, 50, 2)], [16, 50, 0]);
   assert.throws(() => playCommand('walk', 50, 25, 2), /Update/);
   assert.deepEqual([...playCommand('walk', 50, 25, 3)], [16, 50, 0, 50]);
+  assert.deepEqual([...playCommand('walk', 50, 25, 4)], [16, 50, 0, 50]);
   assert.deepEqual([...playCommand('pace', 250, 37.5, 3)], [17, 250, 0, 75]);
   assert.deepEqual([...playCommand('rapid', 500, 10, 3)], [18, 244, 1, 20]);
   assert.throws(() => playCommand('other', 1));
@@ -55,10 +56,12 @@ test('normal speed keeps legacy commands, slower playback requires rate support'
 
 test('built-in playback reports two-byte status and rejects the old upload protocol', () => {
   const view = (...bytes) => new DataView(Uint8Array.of(...bytes).buffer);
+  assert.equal(gaitVersion(view(4, 0)), 4);
   assert.equal(gaitVersion(view(3, 0)), 3);
   assert.equal(gaitVersion(view(2, 0)), 2);
   assert.equal(gaitVersion(view(3, 0, 1)), null);
-  assert.equal(gaitVersion(view(4, 0)), null);
+  assert.equal(gaitVersion(view(5, 0)), null);
+  assert.equal(status(view(4, 2)), 'playing');
   assert.equal(status(view(3, 2)), 'playing');
   assert.equal(status(view(2, 1)), 'preparing');
   assert.equal(status(view(2, 2)), 'playing');
