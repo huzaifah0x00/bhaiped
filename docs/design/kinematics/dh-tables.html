@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Craig Modified D-H Tables · Bhai-ped v7</title>
+<style>
+:root{
+  --bg:#f4f4ee;
+  --card:#fffefa;
+  --ink:#172e39;
+  --muted:#516872;
+  --rule:#d8ded9;
+  --teal:#087e78;
+  --teal-dark:#075f58;
+  --mint:#e2f3eb;
+  --rust:#d55b23;
+  --rust-bg:#fff4ec;
+  --blue:#2855a7;
+  --red:#c93b2b;
+  --green:#1e8a4c;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:Inter,system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+main{width:min(1140px,93%);margin:0 auto;padding:28px 0 56px}
+header,footer,.mast,.row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,.eyebrow,footer{font:600 12px/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+header{border-bottom:1px solid var(--rule);padding-bottom:14px}
+.mast{color:var(--ink);font-size:14px;text-transform:none;letter-spacing:-.02em}
+.mast span{color:var(--muted);font-weight:500;margin-left:8px;padding-left:10px;border-left:1px solid var(--rule);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);font-weight:700;letter-spacing:-.045em;line-height:1.1;margin:24px 0 8px}
+h1 em{font-style:normal;color:var(--teal-dark)}
+.lead{color:var(--muted);font-size:clamp(15px,1.5vw,17px);max-width:78ch;margin-bottom:20px}
+.callout{background:var(--mint);border-left:4px solid var(--teal);color:var(--teal-dark);padding:13px 16px;border-radius:10px;font-size:14px;margin-bottom:24px}
+.callout strong{color:var(--ink)}
+.callout.warn{background:var(--rust-bg);border-left-color:var(--rust);color:#7b310f}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:18px;overflow:hidden;box-shadow:0 4px 16px rgba(23,46,57,.04);margin-bottom:26px}
+.card-pad{padding:24px 28px}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);border-bottom:1px solid var(--rule)}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:0;border-right:1px solid var(--rule);background:#fbfcf9}
+.view-box{display:flex;flex-direction:column;min-width:0}
+.view-box:first-child{border-right:1px solid var(--rule)}
+.view-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--rule);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+svg.canvas{width:100%;height:340px;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;padding:10px 16px;border-top:1px solid var(--rule);font:500 12px var(--mono);color:var(--muted);background:var(--card)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.controls{padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.seg{display:flex;background:var(--bg);padding:4px;border-radius:10px;gap:4px}
+.seg button{flex:1;border:0;background:none;border-radius:7px;padding:8px 10px;font:600 13px var(--sans);color:var(--muted);cursor:pointer;transition:.12s}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 10px;font:600 12px var(--mono);cursor:pointer;transition:.12s}
+.chip:hover{border-color:var(--teal);color:var(--teal-dark);background:var(--mint)}
+.slider-row{display:grid;gap:3px}
+.slider-row label{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;font-weight:550}
+.slider-row output{font:600 13px var(--mono);color:var(--teal-dark)}
+input[type=range]{width:100%;accent-color:var(--teal);cursor:pointer;margin:2px 0}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--bg);border-radius:9px;font-size:13px}
+.toggle-row input{accent-color:var(--teal);width:16px;height:16px;cursor:pointer}
+.readout-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 24px;background:#fafbf8}
+.stat{background:var(--card);border:1px solid var(--rule);border-radius:11px;padding:12px 14px}
+.stat .k{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+.stat .v{font:600 14px/1.5 var(--mono);color:var(--ink)}
+.stat .sub{font:500 12px/1.4 var(--mono);color:var(--teal-dark);margin-top:3px}
+h2{font-size:clamp(22px,2.8vw,28px);letter-spacing:-.035em;margin:34px 0 10px}
+h3{font-size:16px;letter-spacing:-.02em;margin:18px 0 8px}
+p.sec-note{color:var(--muted);font-size:14.5px;max-width:84ch;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 16px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:middle}
+th{font:600 11.5px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:#f7f8f4}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--mono);font-size:13px}
+tr.hl td{background:var(--mint);color:var(--teal-dark);font-weight:600}
+.table-wrap{overflow-x:auto}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.rule-box{border-top:2px solid var(--ink);padding-top:12px}
+.rule-box p{color:var(--muted);font-size:14px;margin-top:6px}
+.mat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0}
+.mat-card{background:#fafbf8;border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.mat-title{font:600 12px var(--mono);color:var(--teal-dark);margin-bottom:8px;display:flex;justify-content:space-between}
+.matrix{display:inline-grid;grid-template-columns:repeat(4,minmax(46px,1fr));gap:4px 8px;padding:6px 10px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:4px;font:500 12.5px/1.4 var(--mono);text-align:right;font-variant-numeric:tabular-nums;width:100%}
+.eq-box{background:#fafbf8;border:1px solid var(--rule);border-radius:12px;padding:14px 18px;font:500 13.5px/1.85 var(--mono);color:var(--ink);overflow-x:auto;margin:12px 0}
+.eq-box strong{color:var(--teal-dark)}
+details{border-top:1px solid var(--rule);padding:13px 0}
+summary{cursor:pointer;font-weight:650;color:var(--teal-dark);font-size:15px}
+details p{color:var(--muted);font-size:14px;margin:8px 0}
+.btn-mini{border:1px solid var(--teal);background:var(--mint);color:var(--teal-dark);border-radius:6px;padding:4px 9px;font:600 11.5px var(--mono);cursor:pointer}
+.btn-mini:hover{background:var(--teal);color:white}
+.badge{display:inline-block;padding:2px 7px;border-radius:5px;font:600 11px var(--mono);background:var(--bg);color:var(--muted)}
+.badge.teal{background:var(--mint);color:var(--teal-dark)}
+.badge.rust{background:var(--rust-bg);color:var(--rust)}
+footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--rule);font-size:11.5px}
+@media(max-width:940px){
+  .lab-grid,.two-col,.three-col,.readout-grid{grid-template-columns:1fr}
+  .views{border-right:0;border-bottom:1px solid var(--rule)}
+}
+@media(max-width:600px){
+  .views{grid-template-columns:1fr}
+  .view-box:first-child{border-right:0;border-bottom:1px solid var(--rule)}
+  .card-pad{padding:18px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mast">
+      <svg width="26" height="22" viewBox="0 0 33 25" aria-hidden="true">
+        <path d="M3 22 9 12 16 4" stroke="#087e78" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <path d="m16 4 8 8 6 10" stroke="#d55b23" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <circle cx="16" cy="4" r="3.6" fill="#172e39"/>
+      </svg>
+      <strong>Bhai-ped v7</strong><span>RIME 812 · Craig Ch. 3</span>
+    </div>
+    <div>Modified Denavit–Hartenberg Reference · mm &amp; deg</div>
+  </header>
+
+  <h1>Craig Modified <em>D-H Tables</em></h1>
+  <p class="lead">
+    Exact Modified Denavit–Hartenberg frame assignment, link parameters, Eq. (3.6) transforms, and interactive forward kinematics for <strong>Bhai-ped v7</strong> (4 DOF/leg: Hip Roll → Hip Pitch → Knee Pitch → Ankle Roll).
+  </p>
+
+  <div class="callout">
+    <strong>Model scope:</strong> Dimensions come from <code>firmware/sim/model.xml</code> (Bhai-ped v7 SolidWorks assembly, ~80 mm links). The older <code>dh-table.jpeg</code> (59.625 mm, all <code>α = 0</code> after row 2) was for the earlier <em>ankle-pitch</em> v5/v6 leg. If you use the Dec 27 MG90S print instead, the symbolic table and all <code>α<sub>i−1</sub></code> twist angles stay identical — only the numeric lengths change.
+  </div>
+
+  <!-- INTERACTIVE EXPLORER -->
+  <section class="card" aria-label="Interactive Craig D-H Explorer">
+    <div class="lab-grid">
+      <div>
+        <div class="views">
+          <div class="view-box">
+            <div class="view-head"><span>Side view (X fwd · Z up)</span><span>Pitch plane</span></div>
+            <svg id="sideSvg" class="canvas" viewBox="0 0 320 340" role="img" aria-label="Side view of leg kinematics"></svg>
+          </div>
+          <div class="view-box">
+            <div class="view-head"><span>Front view (Y left · Z up)</span><span>Roll plane</span></div>
+            <svg id="frontSvg" class="canvas" viewBox="0 0 320 340" role="img" aria-label="Front view of leg kinematics"></svg>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--red)"></i>X̂ᵢ (down at 0°)</span>
+          <span><i class="dot" style="background:var(--green)"></i>Ŷᵢ = Ẑᵢ × X̂ᵢ</span>
+          <span><i class="dot" style="background:var(--blue)"></i>Ẑᵢ (joint axis)</span>
+          <span><i class="dot" style="background:var(--rust)"></i>Sole {S}</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Choose leg">
+          <button id="btnLeft" aria-pressed="true">Left Leg (d₃ = −1.35)</button>
+          <button id="btnRight" aria-pressed="false">Right Leg (d₃ = +1.35)</button>
+        </div>
+
+        <div class="presets">
+          <button class="chip" data-pose="0,0,0,0">Neutral</button>
+          <button class="chip" data-pose="0,20,-20,0">Step +20°</button>
+          <button class="chip" data-pose="0,35,-35,0">Step +35°</button>
+          <button class="chip" data-pose="-15,0,0,15">Shift L (−15°)</button>
+          <button class="chip" data-pose="15,0,0,-15">Shift R (+15°)</button>
+        </div>
+
+        <div class="slider-row">
+          <label for="t1"><span>θ₁ · Hip Roll <span class="badge">+ swings left</span></span><output id="o1">0.0°</output></label>
+          <input id="t1" type="range" min="-45" max="45" step="0.5" value="0">
+        </div>
+        <div class="slider-row">
+          <label for="t2"><span>θ₂ · Hip Pitch <span class="badge">+ swings fwd</span></span><output id="o2">0.0°</output></label>
+          <input id="t2" type="range" min="-55" max="55" step="0.5" value="0">
+        </div>
+        <div class="slider-row">
+          <label for="t3"><span>θ₃ · Knee Pitch <span class="badge">− bends back</span></span><output id="o3">0.0°</output></label>
+          <input id="t3" type="range" min="-70" max="70" step="0.5" value="0">
+        </div>
+        <div class="slider-row">
+          <label for="t4"><span>θ₄ · Ankle Roll <span class="badge">levels sole</span></span><output id="o4">0.0°</output></label>
+          <input id="t4" type="range" min="-45" max="45" step="0.5" value="0">
+        </div>
+
+        <label class="toggle-row">
+          <span><strong>Lock flat foot</strong> (θ₃ = −θ₂, θ₄ = −θ₁)</span>
+          <input id="lockFlat" type="checkbox">
+        </label>
+        <label class="toggle-row">
+          <span>Show Craig D-H frame axes {0}…{S}</span>
+          <input id="showFrames" type="checkbox" checked>
+        </label>
+      </div>
+    </div>
+
+    <div class="readout-grid">
+      <div class="stat">
+        <div class="k">Sole in Pelvis {P} (X fwd, Y left, Z up)</div>
+        <div class="v" id="soleP">—</div>
+        <div class="sub" id="sole0">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">Firmware / Pose Studio angle (deg from 90°)</div>
+        <div class="v" id="fwOut">—</div>
+        <div class="sub" id="mjOut">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">Sole Orientation (Pitch / Roll vs floor)</div>
+        <div class="v" id="orientOut">—</div>
+        <div class="sub" id="flatNote">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1: CRAIG MODIFIED DH TABLES -->
+  <h2>1. Craig Modified D-H Tables</h2>
+  <p class="sec-note">
+    Using Craig Ch. 3 (§3.4, Eq. 3.6): <strong>a<sub>i−1</sub></strong> and <strong>α<sub>i−1</sub></strong> are measured from Ẑ<sub>i−1</sub> to Ẑ<sub>i</sub> along/about X̂<sub>i−1</sub>; <strong>d<sub>i</sub></strong> and <strong>θ<sub>i</sub></strong> are measured from X̂<sub>i−1</sub> to X̂<sub>i</sub> along/about Ẑ<sub>i</sub>. Both legs use the exact same α<sub>i−1</sub> twist signs so a single <code>legFK</code> / <code>legIK</code> works for both sides.
+  </p>
+
+  <div class="card card-pad">
+    <h3>Symbolic Modified D-H Table (Both Legs)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>i</th><th>Joint / Transition</th><th class="num">a<sub>i−1</sub></th><th class="num">α<sub>i−1</sub></th><th class="num">d<sub>i</sub></th><th class="num">θ<sub>i</sub></th><th>Physical Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">1</td><td>Hip Roll ({0} → {1})</td><td class="num">0</td><td class="num">0°</td><td class="num">0</td><td class="num">θ₁</td><td>Rolls leg sideways in Y–Z plane (Ẑ₁ = +X<sub>P</sub>)</td></tr>
+          <tr><td class="mono">2</td><td>Hip Pitch ({1} → {2})</td><td class="num">0</td><td class="num">+90°</td><td class="num">0</td><td class="num">θ₂</td><td>Axes 1 &amp; 2 intersect; pitches thigh forward (Ẑ₂ = −Y<sub>P</sub>)</td></tr>
+          <tr><td class="mono">3</td><td>Knee Pitch ({2} → {3})</td><td class="num">L₁</td><td class="num">0°</td><td class="num">d₃</td><td class="num">θ₃</td><td>Thigh length L₁; d₃ absorbs net lateral offset</td></tr>
+          <tr><td class="mono">4</td><td>Ankle Roll ({3} → {4})</td><td class="num">L₂</td><td class="num">−90°</td><td class="num">d₄</td><td class="num">θ₄</td><td>Shank length L₂; d₄ shifts origin over sole center</td></tr>
+          <tr><td class="mono">S</td><td>Sole Center ({4} → {S})</td><td class="num">L₃</td><td class="num">0°</td><td class="num">0</td><td class="num">0°</td><td>Fixed ankle-to-sole vertical offset L₃</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col" style="margin-top:14px">
+      <div>
+        <h3>Left Leg (mm, deg) <span class="badge teal">y<sub>hip</sub> = +36.35 mm</span></h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>i</th><th>Joint</th><th class="num">a<sub>i−1</sub></th><th class="num">α<sub>i−1</sub></th><th class="num">d<sub>i</sub></th><th class="num">θ<sub>i</sub></th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1</td><td>Left Hip Roll</td><td class="num">0</td><td class="num">0°</td><td class="num">0</td><td class="num">θ<sub>1,L</sub></td></tr>
+              <tr><td class="mono">2</td><td>Left Hip Pitch</td><td class="num">0</td><td class="num">+90°</td><td class="num">0</td><td class="num">θ<sub>2,L</sub></td></tr>
+              <tr class="hl"><td class="mono">3</td><td>Left Knee Pitch</td><td class="num">78.65</td><td class="num">0°</td><td class="num">−1.35</td><td class="num">θ<sub>3,L</sub></td></tr>
+              <tr><td class="mono">4</td><td>Left Ankle Roll</td><td class="num">80.56</td><td class="num">−90°</td><td class="num">+9.40</td><td class="num">θ<sub>4,L</sub></td></tr>
+              <tr><td class="mono">S</td><td>Left Sole</td><td class="num">30.00</td><td class="num">0°</td><td class="num">0</td><td class="num">0°</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3>Right Leg (mm, deg) <span class="badge rust">y<sub>hip</sub> = −36.35 mm</span></h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>i</th><th>Joint</th><th class="num">a<sub>i−1</sub></th><th class="num">α<sub>i−1</sub></th><th class="num">d<sub>i</sub></th><th class="num">θ<sub>i</sub></th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1</td><td>Right Hip Roll</td><td class="num">0</td><td class="num">0°</td><td class="num">0</td><td class="num">θ<sub>1,R</sub></td></tr>
+              <tr><td class="mono">2</td><td>Right Hip Pitch</td><td class="num">0</td><td class="num">+90°</td><td class="num">0</td><td class="num">θ<sub>2,R</sub></td></tr>
+              <tr class="hl"><td class="mono">3</td><td>Right Knee Pitch</td><td class="num">78.65</td><td class="num">0°</td><td class="num">+1.35</td><td class="num">θ<sub>3,R</sub></td></tr>
+              <tr><td class="mono">4</td><td>Right Ankle Roll</td><td class="num">80.56</td><td class="num">−90°</td><td class="num">+9.40</td><td class="num">θ<sub>4,R</sub></td></tr>
+              <tr><td class="mono">S</td><td>Right Sole</td><td class="num">30.00</td><td class="num">0°</td><td class="num">0</td><td class="num">0°</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: HOW CRAIG'S RULES PRODUCED THESE NUMBERS -->
+  <h2>2. Walkthrough: How Craig's Frame Rules Collapse the CAD Offsets</h2>
+  <p class="sec-note">
+    A servo shaft cylinder in CAD has an arbitrary center point along its axis, but in Craig Ch. 3 every joint axis is an <em>infinite line</em> and frame origins sit where <strong>common normals</strong> meet those lines.
+  </p>
+
+  <div class="three-col">
+    <div class="rule-box">
+      <div class="eyebrow">01 / Intersecting Hip Axes</div>
+      <h3>Why a₁ = 0 and d₂ = 0</h3>
+      <p>In CAD, the Hip Roll axis runs along <code>y = ±36.35, z = 0</code> and the Hip Pitch axis sits at <code>x = 25 − 57.75 = −32.75, z = 0</code>. Because both have <code>z = 0</code>, the two axes <strong>intersect at right angles</strong> at <code>(−32.75, ±36.35, 0)</code>. We put frames {0}, {1}, and {2} right at that intersection, with X̂₁ pointing straight down (−Z<sub>P</sub>).</p>
+    </div>
+    <div class="rule-box">
+      <div class="eyebrow">02 / Unique Common Normal</div>
+      <h3>Why 3 lateral offsets → d₃ = ∓1.35 mm</h3>
+      <p>The knee axis (Ẑ₃ along −Y<sub>P</sub>) and ankle-roll axis (Ẑ₄ along +X<sub>P</sub>) are perpendicular and skew, separated vertically by <strong>L₂ = 80.56 mm</strong>. Their common normal X̂₃ is <strong>unique</strong> and sits at the ankle's Y-plane: <code>15.75 + 20.60 − 35.00 = 1.35 mm</code> outboard of the hip roll axis. Sliding O₃ along Ẑ₃ absorbs all three offsets at once.</p>
+    </div>
+    <div class="rule-box">
+      <div class="eyebrow">03 / Sliding Along Ẑ₄</div>
+      <h3>Why 2 fore–aft offsets → d₄ = +9.40 mm</h3>
+      <p>The ankle shaft sits <code>−8.00 mm</code> behind the knee line, and the sole center sits <code>+17.40 mm</code> ahead of the ankle shaft. Both shifts lie along the ankle-roll axis Ẑ₄ = +X<sub>P</sub>, so they combine into <code>d₄ = −8.00 + 17.40 = +9.40 mm</code>. Then the sole {S} is just one pure translation down by <strong>a₄ = L₃ = 30.00 mm</strong>.</p>
+    </div>
+  </div>
+
+  <!-- SECTION 3: TRANSFORMS & LIVE MATRICES -->
+  <h2>3. Craig Eq. (3.6) Matrices &amp; Pelvis-to-Base Transforms</h2>
+  <p class="sec-note">
+    Chain: <code><sup>W</sup><sub>S</sub>T = <sup>W</sup><sub>P</sub>T · <sup>P</sup><sub>0</sub>T · <sup>0</sup><sub>1</sub>T(θ₁) · <sup>1</sup><sub>2</sub>T(θ₂) · <sup>2</sup><sub>3</sub>T(θ₃) · <sup>3</sup><sub>4</sub>T(θ₄) · <sup>4</sup><sub>S</sub>T</code>. Move the sliders above to watch the live matrices update below.
+  </p>
+
+  <div class="card card-pad">
+    <div class="eq-box">
+      <strong>Craig Eq. (3.6):</strong> &nbsp; <sup>i−1</sup><sub>i</sub>T = Rot<sub>X</sub>(α<sub>i−1</sub>) · Trans<sub>X</sub>(a<sub>i−1</sub>) · Rot<sub>Z</sub>(θ<sub>i</sub>) · Trans<sub>Z</sub>(d<sub>i</sub>)<br>
+      <strong>Base in Pelvis {P}:</strong> &nbsp; X̂₀ = (0, 0, −1) down, &nbsp; Ŷ₀ = (0, +1, 0) left, &nbsp; Ẑ₀ = (+1, 0, 0) fwd, &nbsp; O₀ = (−32.75, ±36.35, 0) mm
+    </div>
+
+    <div class="mat-grid" id="liveMatrices"></div>
+
+    <details>
+      <summary>Closed-form sole position <sup>0</sup>P<sub>S</sub> and the flat-foot IK simplification</summary>
+      <div class="eq-box">
+        <strong>General sole position in Leg Base {0}</strong> (x₀ = down, y₀ = left, z₀ = forward):<br>
+        x₁ = L₁·c₂ + (L₂ + L₃·c₄)·c₂₃ − d₄·s₂₃<br>
+        y₁ = −d₃ + L₃·s₄<br>
+        z₁ = L₁·s₂ + (L₂ + L₃·c₄)·s₂₃ + d₄·c₂₃<br>
+        <strong><sup>0</sup>P<sub>S</sub> = [ c₁·x₁ − s₁·y₁ , &nbsp; s₁·x₁ + c₁·y₁ , &nbsp; z₁ ]<sup>T</sup></strong>
+      </div>
+      <div class="eq-box">
+        <strong>Flat-foot special case (level pelvis ⇒ θ₂ + θ₃ = 0, θ₁ + θ₄ = 0):</strong><br>
+        x₀ = c₁·(L₁·c₂ + L₂) + s₁·d₃ + L₃<br>
+        y₀ = s₁·(L₁·c₂ + L₂) − c₁·d₃<br>
+        z₀ = L₁·s₂ + d₄<br><br>
+        <strong>Direct flat-foot IK:</strong><br>
+        1. θ₂ = arcsin((z₀ − d₄) / L₁), &nbsp; θ₃ = −θ₂<br>
+        2. H = L₁·cos(θ₂) + L₂, &nbsp; solve roll plane (x₀ − L₃, y₀) with offset d₃ for θ₁, &nbsp; θ₄ = −θ₁
+      </div>
+      <p>Notice that because Bhai-ped has no ankle pitch, when the sole must stay flat on the floor, leg height is coupled to forward reach through <code>L₁·cos(θ₂)</code>. During mid-swing (in the air), you can either use 2R sagittal IK (allowing slight foot pitch while airborne and returning to <code>θ₂ + θ₃ = 0</code> at touchdown) or roll-tilt the pelvis slightly toward the stance leg.</p>
+    </details>
+  </div>
+
+  <!-- SECTION 4: SIGN MAPPING & BENCHMARKS -->
+  <h2>4. Sign Mapping &amp; Verification Benchmarks</h2>
+  <div class="two-col">
+    <div class="card card-pad">
+      <h3>Craig θᵢ → MuJoCo &amp; Firmware Signs</h3>
+      <p class="sec-note" style="margin-bottom:10px">From <code>firmware/sim/fk.py</code> and <code>firmware/src/main.cpp</code>:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Joint</th><th class="num">MuJoCo qᵢ</th><th class="num">Firmware / Pose Studio</th></tr></thead>
+          <tbody>
+            <tr><td>Left Hip Roll</td><td class="num">−θ<sub>1,L</sub></td><td class="num">−θ<sub>1,L</sub></td></tr>
+            <tr><td>Left Hip Pitch</td><td class="num">−θ<sub>2,L</sub></td><td class="num">−θ<sub>2,L</sub></td></tr>
+            <tr><td>Left Knee Pitch</td><td class="num">−θ<sub>3,L</sub></td><td class="num">−θ<sub>3,L</sub></td></tr>
+            <tr><td>Left Ankle Roll</td><td class="num">−θ<sub>4,L</sub></td><td class="num">−θ<sub>4,L</sub></td></tr>
+            <tr><td>Right Hip Roll</td><td class="num">+θ<sub>1,R</sub></td><td class="num">−θ<sub>1,R</sub></td></tr>
+            <tr><td>Right Hip Pitch</td><td class="num">−θ<sub>2,R</sub></td><td class="num">+θ<sub>2,R</sub></td></tr>
+            <tr><td>Right Knee Pitch</td><td class="num">−θ<sub>3,R</sub></td><td class="num">+θ<sub>3,R</sub></td></tr>
+            <tr><td>Right Ankle Roll</td><td class="num">+θ<sub>4,R</sub></td><td class="num">−θ<sub>4,R</sub></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card card-pad">
+      <h3>MATLAB FK Verification Benchmarks</h3>
+      <p class="sec-note" style="margin-bottom:10px">Verified to <code>5.7 × 10⁻¹⁴ mm</code> against exact 3D CAD kinematics. Click any row to load it above:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Case</th><th>Leg</th><th>Craig θ (deg)</th><th class="num">Sole in {P} (mm)</th><th></th></tr></thead>
+          <tbody id="benchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Bhai-ped v7 · Craig Modified D-H (Ch. 3, Eq. 3.6)</span>
+    <span>L₁ = 78.65 · L₂ = 80.56 · L₃ = 30.00 · d₃ = ∓1.35 · d₄ = +9.40 mm</span>
+  </footer>
+</main>
+
+<script>
+const L1 = 78.65, L2 = 80.56, L3 = 30.00, D4 = 9.40;
+const HIP_X = -32.75, HIP_Y = 36.35;
+
+const $ = id => document.getElementById(id);
+const rad = d => d * Math.PI / 180;
+const fmt = (n, p = 2) => {
+  const v = Math.abs(n) < 1e-9 ? 0 : n;
+  return (v < 0 ? '−' : '') + Math.abs(v).toFixed(p);
+};
+const fmtSign = (n, p = 2) => {
+  const v = Math.abs(n) < 1e-9 ? 0 : n;
+  return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(p);
+};
+
+function dhCraig(a, alphaDeg, d, thetaDeg) {
+  const al = rad(alphaDeg), th = rad(thetaDeg);
+  const ca = Math.cos(al), sa = Math.sin(al);
+  const ct = Math.cos(th), st = Math.sin(th);
+  return [
+    [ct,      -st,       0,    a],
+    [st * ca,  ct * ca, -sa,  -sa * d],
+    [st * sa,  ct * sa,  ca,   ca * d],
+    [0,        0,        0,    1]
+  ];
+}
+
+function mul4(A, B) {
+  const C = Array.from({length: 4}, () => [0, 0, 0, 0]);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 4; k++) C[i][j] += A[i][k] * B[k][j];
+  return C;
+}
+
+function baseT(side) {
+  const sgn = side === 'LEFT' ? 1 : -1;
+  return [
+    [0,  0, 1, HIP_X],
+    [0,  1, 0, sgn * HIP_Y],
+    [-1, 0, 0, 0],
+    [0,  0, 0, 1]
+  ];
+}
+
+function computeChain(side, th) {
+  const d3 = side === 'LEFT' ? -1.35 : 1.35;
+  const TP0 = baseT(side);
+  const T01 = dhCraig(0,   0,  0,  th[0]);
+  const T12 = dhCraig(0,  90,  0,  th[1]);
+  const T23 = dhCraig(L1,  0, d3,  th[2]);
+  const T34 = dhCraig(L2,-90, D4,  th[3]);
+  const T4S = dhCraig(L3,  0,  0,  0);
+
+  const P0 = TP0;
+  const P1 = mul4(P0, T01);
+  const P2 = mul4(P1, T12);
+  const P3 = mul4(P2, T23);
+  const P4 = mul4(P3, T34);
+  const PS = mul4(P4, T4S);
+
+  const T0S = mul4(mul4(mul4(mul4(T01, T12), T23), T34), T4S);
+  // Also compute physical ankle-point (without d4 shift) for cleaner drawing
+  const T3A = dhCraig(L2, -90, 0, th[3]);
+  const PA = mul4(P3, T3A);
+
+  return {TP0, T01, T12, T23, T34, T4S, T0S, frames: [P0, P1, P2, P3, P4, PS], PA};
+}
+
+let side = 'LEFT';
+const sliders = [1, 2, 3, 4].map(i => $('t' + i));
+const outs = [1, 2, 3, 4].map(i => $('o' + i));
+
+function renderMatrixCard(title, subtitle, M) {
+  const cells = M.flat().map(v => {
+    const clean = Math.abs(v) < 1e-6 ? 0 : v;
+    const isInt = Math.abs(clean - Math.round(clean)) < 1e-5 && Math.abs(clean) <= 1;
+    return `<span>${isInt ? Math.round(clean) : fmt(clean, 2)}</span>`;
+  }).join('');
+  return `<div class="mat-card"><div class="mat-title"><span>${title}</span><span style="color:var(--muted);font-weight:500">${subtitle}</span></div><div class="matrix">${cells}</div></div>`;
+}
+
+function drawAxes(T, proj, scaleLen, labelText) {
+  const ox = T[0][3], oy = T[1][3], oz = T[2][3];
+  const o = proj(ox, oy, oz);
+  const cols = [
+    {c: '#c93b2b', v: [T[0][0], T[1][0], T[2][0]]}, // X red
+    {c: '#1e8a4c', v: [T[0][1], T[1][1], T[2][1]]}, // Y green
+    {c: '#2855a7', v: [T[0][2], T[1][2], T[2][2]]}  // Z blue
+  ];
+  let s = '';
+  for (const ax of cols) {
+    const tip = proj(ox + ax.v[0] * scaleLen, oy + ax.v[1] * scaleLen, oz + ax.v[2] * scaleLen);
+    const dx = tip[0] - o[0], dy = tip[1] - o[1];
+    if (Math.hypot(dx, dy) > 2.5) {
+      s += `<line x1="${o[0].toFixed(1)}" y1="${o[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="${ax.c}" stroke-width="2" stroke-linecap="round"/>`;
+    } else {
+      s += `<circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="3.2" fill="white" stroke="${ax.c}" stroke-width="1.8"/>`;
+    }
+  }
+  if (labelText) {
+    s += `<text x="${(o[0] + 7).toFixed(1)}" y="${(o[1] - 6).toFixed(1)}" font-family="JetBrains Mono,monospace" font-size="10.5" font-weight="600" fill="#172e39">${labelText}</text>`;
+  }
+  return s;
+}
+
+function drawView(svg, chain, mode) {
+  // mode === 'side': horizontal = +X (fwd right), vertical = +Z (up)
+  // mode === 'front': horizontal = -Y (so Left +Y is on screen LEFT, Right -Y is on screen RIGHT — front view facing robot? No, back view has +Y left! Let's label clearly: +Y to the left!)
+  const W = 320, H = 340, s = 1.18;
+  const cx = mode === 'side' ? 168 : 160;
+  const cy = 78;
+  const proj = mode === 'side'
+    ? (x, y, z) => [cx + x * s, cy - z * s]
+    : (x, y, z) => [cx - y * s, cy - z * s]; // +Y left on screen (rear/robot's-perspective view: Left leg is on the LEFT!)
+
+  // Grid
+  let g = `<defs><pattern id="g-${mode}" width="${20 * s}" height="${20 * s}" x="${cx}" y="${cy}" patternUnits="userSpaceOnUse"><path d="M ${20 * s} 0 L 0 0 0 ${20 * s}" fill="none" stroke="#e5eae7" stroke-width="1"/></pattern></defs>`;
+  g += `<rect width="${W}" height="${H}" fill="url(#g-${mode})"/>`;
+
+  // Floor reference at z = -189.21
+  const fl = proj(0, 0, -189.21)[1];
+  g += `<line x1="12" y1="${fl.toFixed(1)}" x2="${W - 12}" y2="${fl.toFixed(1)}" stroke="#9ab0ad" stroke-width="1.3" stroke-dasharray="5 4"/>`;
+  g += `<text x="16" y="${(fl - 5).toFixed(1)}" font-family="JetBrains Mono,monospace" font-size="10" fill="#6b8088">z = −189.2 mm (standing floor)</text>`;
+
+  // Pelvis block
+  const pOrg = proj(0, 0, 0);
+  if (mode === 'side') {
+    g += `<rect x="${(pOrg[0] - 42 * s).toFixed(1)}" y="${(pOrg[1] - 18 * s).toFixed(1)}" width="${(78 * s).toFixed(1)}" height="${(26 * s).toFixed(1)}" rx="6" fill="#172e39" opacity=".12" stroke="#172e39" stroke-width="1.5"/>`;
+    g += `<text x="${(pOrg[0] - 35 * s).toFixed(1)}" y="${(pOrg[1] - 24 * s).toFixed(1)}" font-family="JetBrains Mono,monospace" font-size="10" fill="#516872">Pelvis {P} · +X fwd →</text>`;
+  } else {
+    g += `<rect x="${(pOrg[0] - 46 * s).toFixed(1)}" y="${(pOrg[1] - 18 * s).toFixed(1)}" width="${(92 * s).toFixed(1)}" height="${(26 * s).toFixed(1)}" rx="6" fill="#172e39" opacity=".12" stroke="#172e39" stroke-width="1.5"/>`;
+    g += `<text x="${(pOrg[0] - 46 * s).toFixed(1)}" y="${(pOrg[1] - 24 * s).toFixed(1)}" font-family="JetBrains Mono,monospace" font-size="10" fill="#516872">← +Y Left · Pelvis {P} · Right −Y →</text>`;
+  }
+  g += `<circle cx="${pOrg[0].toFixed(1)}" cy="${pOrg[1].toFixed(1)}" r="3.5" fill="#172e39"/>`;
+
+  const [P0, P1, P2, P3, P4, PS] = chain.frames;
+  const PA = chain.PA;
+  const pt = T => proj(T[0][3], T[1][3], T[2][3]);
+  const p0 = pt(P0), p3 = pt(P3), pa = pt(PA), p4 = pt(P4), ps = pt(PS);
+
+  // Links: Pelvis -> Hip -> Knee -> Ankle -> Sole
+  const legColor = side === 'LEFT' ? '#087e78' : '#d55b23';
+  const seg = (a, b, w, col, dash = '') =>
+    `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${dash}"/>`;
+
+  g += seg(pOrg, p0, 2, '#91a5ac', '3 3');
+  g += seg(p0, p3, 8, legColor);
+  g += seg(p3, pa, 8, legColor);
+  g += seg(pa, p4, 3.5, '#516872', '3 2'); // d4 fore-aft shift to above sole
+  g += seg(p4, ps, 5, '#516872');
+
+  // Foot plate (110 mm long in X, 60 mm wide in Y, centered at PS)
+  const fx = [PS[0][2], PS[1][2], PS[2][2]]; // +Z_S = +X_P (forward)
+  const fy = [PS[0][1], PS[1][1], PS[2][1]]; // +Y_S = +Y_P (left)
+  const half = mode === 'side' ? 55 : 30;
+  const dir = mode === 'side' ? fx : fy;
+  const fA = proj(PS[0][3] - dir[0] * half, PS[1][3] - dir[1] * half, PS[2][3] - dir[2] * half);
+  const fB = proj(PS[0][3] + dir[0] * half, PS[1][3] + dir[1] * half, PS[2][3] + dir[2] * half);
+  g += seg(fA, fB, 5.5, '#172e39');
+
+  // Joints
+  for (const p of [p0, p3, pa]) {
+    g += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5.5" fill="white" stroke="${legColor}" stroke-width="2.6"/>`;
+  }
+  g += `<circle cx="${ps[0].toFixed(1)}" cy="${ps[1].toFixed(1)}" r="5" fill="#d55b23" stroke="white" stroke-width="1.8"/>`;
+
+  // Craig D-H frame axes
+  if ($('showFrames').checked) {
+    g += drawAxes(P2, proj, 22, '{0,1,2}');
+    g += drawAxes(P3, proj, 22, '{3}');
+    g += drawAxes(P4, proj, 20, '{4}');
+    g += drawAxes(PS, proj, 20, '{S}');
+  }
+
+  svg.innerHTML = g;
+}
+
+function update(changedIdx = -1) {
+  let th = sliders.map(el => parseFloat(el.value));
+  if ($('lockFlat').checked) {
+    if (changedIdx === 0 || changedIdx === -1) { th[3] = -th[0]; sliders[3].value = th[3]; }
+    if (changedIdx === 3) { th[0] = -th[3]; sliders[0].value = th[0]; }
+    if (changedIdx === 1 || changedIdx === -1) { th[2] = -th[1]; sliders[2].value = th[2]; }
+    if (changedIdx === 2) { th[1] = -th[2]; sliders[1].value = th[1]; }
+  }
+  th.forEach((v, i) => outs[i].textContent = fmtSign(v, 1) + '°');
+
+  const chain = computeChain(side, th);
+  drawView($('sideSvg'), chain, 'side');
+  drawView($('frontSvg'), chain, 'front');
+
+  const PS = chain.frames[5];
+  const T0S = chain.T0S;
+  $('soleP').textContent = `(${fmt(PS[0][3])}, ${fmtSign(PS[1][3])}, ${fmt(PS[2][3])}) mm`;
+  $('sole0').textContent = `In {0}: x₀=${fmt(T0S[0][3])} ↓, y₀=${fmtSign(T0S[1][3])} ←, z₀=${fmtSign(T0S[2][3])} fwd`;
+
+  // Sign mapping
+  const mj = side === 'LEFT'
+    ? [-th[0], -th[1], -th[2], -th[3]]
+    : [ th[0], -th[1], -th[2],  th[3]];
+  const fw = side === 'LEFT'
+    ? [-th[0], -th[1], -th[2], -th[3]]
+    : [-th[0],  th[1],  th[2], -th[3]];
+
+  $('fwOut').textContent = `[${fw.map(v => fmt(v, 1)).join(', ')}]°`;
+  $('mjOut').textContent = `MuJoCo q: [${mj.map(v => fmt(v, 1)).join(', ')}]°`;
+
+  // Sole normal (world up is -X_S column 0 of PS)
+  const upX = -PS[0][0], upY = -PS[1][0], upZ = -PS[2][0];
+  const pitchErr = Math.atan2(upX, upZ) * 180 / Math.PI;
+  const rollErr = Math.atan2(-upY, upZ) * 180 / Math.PI;
+  $('orientOut').textContent = `pitch ${fmtSign(pitchErr, 1)}° · roll ${fmtSign(rollErr, 1)}°`;
+  const flat = Math.abs(pitchErr) < 0.05 && Math.abs(rollErr) < 0.05;
+  $('flatNote').textContent = flat ? 'Sole is flat parallel to pelvis floor' : 'Sole tilted relative to pelvis floor';
+
+  const lbl = side === 'LEFT' ? 'L' : 'R';
+  $('liveMatrices').innerHTML = [
+    renderMatrixCard(`<sup>P</sup><sub>0${lbl}</sub>T`, 'Pelvis → Base', chain.TP0),
+    renderMatrixCard('<sup>0</sup><sub>1</sub>T', `θ₁ = ${fmt(th[0],1)}°`, chain.T01),
+    renderMatrixCard('<sup>1</sup><sub>2</sub>T', `α₁ = +90°, θ₂ = ${fmt(th[1],1)}°`, chain.T12),
+    renderMatrixCard('<sup>2</sup><sub>3</sub>T', `a₂ = 78.65, d₃ = ${side==='LEFT'?'−1.35':'+1.35'}`, chain.T23),
+    renderMatrixCard('<sup>3</sup><sub>4</sub>T', `a₃ = 80.56, α₃ = −90°, d₄ = +9.4`, chain.T34),
+    renderMatrixCard('<sup>0</sup><sub>S</sub>T', 'Full Leg FK ({0} → {S})', chain.T0S),
+  ].join('');
+}
+
+// Benchmarks
+const benchmarks = [
+  {name: 'Neutral standing', side: 'LEFT',  th: [0, 0, 0, 0],     sole: '(−23.35, +37.70, −189.21)'},
+  {name: 'Neutral standing', side: 'RIGHT', th: [0, 0, 0, 0],     sole: '(−23.35, −37.70, −189.21)'},
+  {name: 'Step forward 20°', side: 'LEFT',  th: [0, 20, -20, 0],  sole: '(+3.55, +37.70, −184.47)'},
+  {name: 'Step forward 35°', side: 'LEFT',  th: [0, 35, -35, 0],  sole: '(+21.76, +37.70, −174.99)'},
+  {name: 'Shift onto Left',  side: 'LEFT',  th: [-15, 0, 0, 15],  sole: '(−23.35, −3.55, −184.13)'},
+  {name: 'Shift onto Left',  side: 'RIGHT', th: [-19, 0, 0, 19],  sole: '(−23.35, −89.46, −180.10)'},
+];
+
+$('benchBody').innerHTML = benchmarks.map((b, i) => `
+  <tr>
+    <td>${b.name}</td>
+    <td><span class="badge ${b.side==='LEFT'?'teal':'rust'}">${b.side}</span></td>
+    <td class="mono">[${b.th.join(', ')}]</td>
+    <td class="num">${b.sole}</td>
+    <td style="text-align:right"><button class="btn-mini" data-bench="${i}">Load</button></td>
+  </tr>
+`).join('');
+
+function setSide(next) {
+  side = next;
+  $('btnLeft').setAttribute('aria-pressed', side === 'LEFT');
+  $('btnRight').setAttribute('aria-pressed', side === 'RIGHT');
+  update();
+}
+
+$('btnLeft').onclick = () => setSide('LEFT');
+$('btnRight').onclick = () => setSide('RIGHT');
+sliders.forEach((el, i) => el.oninput = () => update(i));
+$('lockFlat').onchange = () => update(-1);
+$('showFrames').onchange = () => update();
+
+document.querySelectorAll('.chip').forEach(btn => {
+  btn.onclick = () => {
+    const vals = btn.dataset.pose.split(',').map(Number);
+    vals.forEach((v, i) => sliders[i].value = v);
+    update();
+  };
+});
+
+document.querySelectorAll('[data-bench]').forEach(btn => {
+  btn.onclick = () => {
+    const b = benchmarks[+btn.dataset.bench];
+    $('lockFlat').checked = false;
+    b.th.forEach((v, i) => sliders[i].value = v);
+    setSide(b.side);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+});
+
+update();
+</script>
+</body>
+</html>

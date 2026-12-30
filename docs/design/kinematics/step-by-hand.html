@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One step by hand · Bhai-ped</title>
+<style>
+:root{--background:#fffefa;--foreground:#172e39;--viz-series-1:#087e78;--viz-series-2:#d55b23;--muted:#516872;--rule:#d8ded9;--paper:#f4f4ee;--mint:#e2f3eb;--green:#075f58}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--foreground);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1060px,93%);margin:0 auto;padding:30px 0 44px}
+header,footer,.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,.eyebrow,footer{font:600 12px/1.55 'JetBrains Mono',monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--muted)}
+header{border-bottom:1px solid var(--rule);padding:0 0 15px}
+.mast{color:var(--foreground);font-size:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4.7vw,52px);font-weight:650;letter-spacing:-.05em;line-height:1.1;margin:24px 0 10px}
+h1 span{color:var(--green)}
+.lead{color:var(--muted);font-size:clamp(15px,1.6vw,18px);margin-bottom:23px}
+.lab{background:var(--background);border:1px solid var(--rule);border-radius:19px;overflow:hidden}
+#bp-step-lab{padding:24px 34px 20px}
+#bp-step-lab .bp-layout{gap:clamp(20px,5vw,62px)}
+#bp-step-lab .bp-fields{gap:14px}
+#bp-step-lab .bp-modes{gap:0;padding:4px;border-radius:11px;background:var(--paper)}
+button{font:inherit;cursor:pointer;color:inherit}
+.btn{flex:auto;font-size:14px;font-weight:600;padding:10px 8px;border:0;background:none;border-radius:8px;color:var(--muted)}
+.btn[aria-pressed=true]{color:var(--background);background:var(--foreground)}
+.btn:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.form-label{display:grid;gap:4px;font-size:15px}
+input{width:100%;margin:0;accent-color:var(--green);cursor:pointer;height:20px}
+output,td:not(:first-child),.bp-results b{font-family:'JetBrains Mono',monospace;font-size:14px}
+.bp-results{background:var(--mint);color:var(--green);border-radius:10px;padding:11px 15px;font-size:14px}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:left}
+th,td{padding:5px 0;border-bottom:1px solid var(--rule)}
+.text-end{text-align:right}
+.text-muted{color:var(--muted);font-size:13px;margin-top:6px}
+.hint{display:flex;gap:14px;align-items:baseline;padding:16px 32px;background:var(--mint);color:var(--green);font-size:15px}
+.hint strong{white-space:nowrap}
+h2{font-size:28px;letter-spacing:-.035em;margin:32px 0 5px}
+.notes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin:20px 0 22px}
+article{border-top:2px solid var(--foreground);padding-top:12px}
+h3{font-size:18px;letter-spacing:-.03em;line-height:1.4;margin:6px 0 8px}
+.notes p,details,aside{font-size:15px;color:var(--muted)}
+.math{font:500 14px/1.85 'JetBrains Mono',monospace;letter-spacing:-.025em;color:var(--foreground);margin:12px 0;overflow-wrap:anywhere}
+.math strong{color:var(--green)}
+details{border-top:1px solid var(--rule);padding:15px 0}
+details p{margin:10px 0;max-width:80ch}
+summary{font-size:16px;font-weight:600;color:var(--foreground);cursor:pointer}
+footer{margin-top:16px;border-top:1px solid var(--rule);padding-top:16px;font-size:11px}
+@media(max-width:850px){.notes{grid-template-columns:1fr}.hint{display:block;padding:15px 20px}.hint strong{display:block;margin-bottom:4px}#bp-step-lab{padding:14px 16px}main{padding-top:16px}.mast{font-size:12px}header{font-size:10px}}
+@media(max-width:480px){header>span:last-child{display:none}.btn{font-size:13px}.form-label{font-size:14px}.bp-results{padding:9px}input{height:28px}}
+@media print{main{width:100%;padding:0}.notes{grid-template-columns:repeat(3,1fr);gap:10px}article{break-inside:avoid}body{background:white}.lab{break-inside:avoid}.btn[aria-pressed=true]{color:var(--foreground);border:1px solid}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="mast"><svg width="33" height="25" viewBox="0 0 33 25" aria-hidden="true"><path d="M3 22 9 12 16 4" stroke="var(--viz-series-1)" stroke-width="5" fill="none"/><path d="m16 4 8 8 6 10" stroke="var(--viz-series-2)" stroke-width="5" fill="none"/><circle cx="16" cy="4" r="4" fill="currentColor"/></svg>Bhai-ped / Kinematics</span><span>Side view &nbsp;·&nbsp; 80 mm links</span></header>
+<h1>Landing <span id="distance">30 mm</span> ahead</h1>
+<p class="lead">The left foot stays planted. Where must the pelvis go for the right foot to touch down?</p>
+<div class="lab">
+<section id="bp-step-lab">
+  <style>
+    #bp-step-lab {--leftLeg:var(--viz-series-1);--rightLeg:var(--viz-series-2);--guide:color-mix(in srgb,var(--foreground) 42%,transparent);font-variant-numeric:tabular-nums;container-type:inline-size}
+    #bp-step-lab .bp-layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);align-items:center;gap:20px}
+    #bp-step-lab .bp-drawing {width:100%;display:block;overflow:visible}
+    #bp-step-lab .bp-fields {display:grid;gap:16px;min-width:0}
+    #bp-step-lab .bp-pair {display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+    #bp-step-lab .bp-results {display:grid;gap:6px}
+    #bp-step-lab .bp-fields output {font-weight:500}
+    #bp-step-lab .bp-modes {display:flex;flex-wrap:wrap;gap:6px}
+    #bp-step-lab .bp-left {color:color-mix(in srgb,var(--leftLeg) 76%,var(--foreground))}
+    #bp-step-lab .bp-right {color:color-mix(in srgb,var(--rightLeg) 76%,var(--foreground))}
+    @container (max-width:600px) { #bp-step-lab .bp-layout {grid-template-columns:100%;gap:12px} }
+  </style>
+  <div class="bp-layout">
+    <svg class="bp-drawing" role="img" aria-label="Side view of two 80 mm thighs and 80 mm shanks with the left foot fixed" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="bp-fields">
+      <div class="bp-modes" role="group" aria-label="Pelvis position">
+        <button type="button" class="btn" data-at="0">Fixed pelvis</button>
+        <button type="button" class="btn" data-at="1">Both feet down</button>
+      </div>
+      <label class="form-label">
+        <span class="bp-pair"><span>Right foot ahead</span><output id="bp-do"></output></span>
+        <input class="form-range" type="range" id="bp-d" min="15" max="60" step="1" value="30">
+      </label>
+      <label class="form-label">
+        <span class="bp-pair"><span>Pelvis forward</span><output id="bp-po"></output></span>
+        <input class="form-range" type="range" id="bp-p" min="0" max="15" step=".5" value="15">
+      </label>
+      <label class="form-label">
+        <span class="bp-pair"><span>Pelvis tilt back</span><output id="bp-to"></output></span>
+        <input class="form-range" type="range" id="bp-t" min="-20" max="20" value="0">
+      </label>
+      <div class="bp-results" aria-live="polite"></div>
+      <div>
+        <table class="table table-sm">
+          <thead><tr><th>Side view</th><th class="text-end bp-left">Left</th><th class="text-end bp-right">Right</th></tr></thead>
+          <tbody id="bp-angles"></tbody>
+        </table>
+        <div class="text-small text-muted">Geometric angles · positive forward</div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(()=>{
+  const root=document.getElementById('bp-step-lab'), get=s=>root.querySelector(s);
+  const D=get('#bp-d'),P=get('#bp-p'),T=get('#bp-t'),svg=get('svg'),buttons=[...root.querySelectorAll('button')];
+  const fmt=n=>String(+n.toFixed(2)).replace('-','−'), deg=n=>fmt(n)+'°', mm=n=>fmt(n)+' mm';
+  function draw(d,p,t,h,gap,l,r){
+    const w=svg.clientWidth;
+    if(!w)return;
+    const s=Math.min(2.15,w/182), floor=83+160*s, bottom=floor+58;
+    svg.style.height=bottom+'px';
+    const x=w/2-15*s-Math.max(0,99-w/2+(d-15)*s), a=x+p*s, b=x+d*s, y=floor-h*s, z=floor-gap*s;
+    const ink='var(--foreground)',bg='var(--background)',soft='var(--guide)',left='var(--leftLeg)',right='var(--rightLeg)';
+    const line=(x1,y1,x2,y2,c=soft,n=1,dash='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${n}" stroke-linecap="round" stroke-dasharray="${dash||'none'}"/>`;
+    const circle=(x,y,r,c,fill=bg,n=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${c}" stroke-width="${n}"/>`;
+    const txt=(x,y,label,align='middle',c=ink,size=12)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="500" fill="${c}" text-anchor="${align}">${label}</text>`;
+    const joint=(x,y,c)=>circle(x,y,9,c,bg,3)+circle(x,y,3,c,c);
+    const link=(x,y,u,v,c)=>line(x,y,u,v,c,12)+line(x,y,u,v,'color-mix(in srgb,'+bg+' 34%,transparent)',3);
+    const leg=(u,v,c)=>link(a,y,u,v-80*s,c)+link(u,v-80*s,u,v-7,c)+joint(u,v-80*s,c)+
+      `<path d="M${u-9} ${v}v-8q0-5 5-5h7l6 6h4v7Z" fill="${c}"/>`+circle(u,v-6,2.7,bg);
+    const guide=(u,v,side,label,value,c)=>{
+      const edge=side<0?10:w-10;
+      return line(u+side*13,v,edge,v,c,1)+txt(edge,v-9,label,side<0?'start':'end',ink,12)+txt(edge,v+19,value,side<0?'start':'end',ink,14);
+    };
+    const radius=64;
+    function arc(angle,c){
+      const q=angle*Math.PI/180;
+      return `<path d="M${a} ${y+radius} A${radius} ${radius} 0 0 ${q>0?0:1} ${a+radius*Math.sin(q)} ${y+radius*Math.cos(q)}" fill="none" stroke="${c}" stroke-width="2.5"/>`;
+    }
+    let art=`<defs><pattern id="bp-grid" width="${10*s}" height="${10*s}" x="${x}" y="${floor}" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="${soft}" opacity=".5"/></pattern></defs>
+      <rect x="0" y="0" width="${w}" height="${floor}" fill="url(#bp-grid)"/>`;
+    art+=line(4,floor,w-4,floor,ink,1.4)+line(a,y,a,floor,soft,1.3,'4 5')+line(b,z,b,floor,right,1.4,'3 3');
+    art+=line(x,y+5,x,43,soft,1,'3 3')+line(x,42,a,42,ink,1.3)+line(x,38,x,46,ink)+line(a,38,a,46,ink);
+    art+=txt((x+a)/2,27,'Pelvis  +'+mm(p),'middle',ink,13);
+    art+=line(x,y-1,x,floor-3,soft,1,'4 4')+line(a-56,y,a+56,y,soft,1,'4 4');
+    art+=line(x,floor-80*s,a,floor-80*s,left,1.3,'3 3')+line(a,z-80*s,b,z-80*s,right,1.3,'3 3');
+    if(b-a>18)art+=line(a,z-80*s-7,a+7,z-80*s-7)+line(a+7,z-80*s-7,a+7,z-80*s);
+    art+=leg(x,floor,left)+leg(b,z,right)+arc(l,left)+arc(r,right);
+    art+=`<g transform="translate(${a} ${y}) rotate(${-t})"><rect x="-42" y="-17" width="84" height="19" rx="5" fill="${ink}"/><rect x="-29" y="-24" width="58" height="8" rx="2" fill="${ink}"/>${circle(-33,-8,2,bg,bg)}${circle(33,-8,2,bg,bg)}</g>`+joint(a,y,ink);
+    art+=guide(x,floor-80*s,-1,'Left thigh',deg(l),left)+guide(b,z-80*s,1,'Right thigh',deg(r),right);
+    art+=txt(x-19,floor-9,'Left · fixed','end')+txt(b+19,z-9,'Right','start');
+    art+=line(x,floor+7,x,floor+26)+line(b,floor+7,b,floor+26)+line(x,floor+20,b,floor+20,ink,1.2);
+    for(const [u,sign] of [[x,1],[b,-1]])art+=line(u,floor+20,u+sign*5,floor+17,ink)+line(u,floor+20,u+sign*5,floor+23,ink);
+    art+=txt((x+b)/2,floor+44,mm(d),'middle',ink,14);
+    svg.innerHTML=art;
+  }
+  function render(){
+    const d=+D.value,p=+P.value,t=+T.value;
+    const rise=x=>Math.sqrt(80**2-x**2),angle=x=>Math.asin(x/80)*180/Math.PI;
+    const l=-angle(p),r=angle(d-p),h=80+rise(p),gap=rise(p)-rise(d-p);
+    for (const [el,v] of [[D,mm(d)],[P,mm(p)],[T,deg(t)]]){
+      get('#'+el.id+'o').textContent=v;
+      el.setAttribute('aria-valuetext',v);
+    }
+    buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',p===i*d/2&&(!i?t===0:true)));
+    get('.bp-results').innerHTML=`<div class="bp-pair"><span>Right foot clearance</span><b>${mm(gap)}</b></div><div class="bp-pair"><span>Pelvis drop</span><output>${mm(160-h)}</output></div>`;
+    get('#bp-angles').innerHTML=[['Hip pitch',l-t,r-t],['Knee',-l,-r]].map(([k,v,u])=>`<tr><td>${k}</td><td class="text-end">${deg(v)}</td><td class="text-end">${deg(u)}</td></tr>`).join('');
+    draw(d,p,t,h,gap,l,r);
+    root.dispatchEvent(new CustomEvent('geometry',{detail:{d,p,t,h,gap,l,r}}));
+  }
+  function save(){
+    window.openai?.setWidgetState?.({modelContent:{stepMm:+D.value,pelvisMm:+P.value,tiltDeg:+T.value},privateContent:null})?.catch(()=>{});
+  }
+  function restore(state){
+    const v=state?.modelContent;
+    D.value=Number.isFinite(v?.stepMm)?v.stepMm:30;
+    P.max=D.value/2;
+    P.value=Number.isFinite(v?.pelvisMm)?v.pelvisMm:+P.max;
+    T.value=Number.isFinite(v?.tiltDeg)?v.tiltDeg:0;
+    render();
+  }
+  D.oninput=()=>{const fraction=P.value/P.max;P.max=D.value/2;P.value=fraction*P.max;render()};
+  P.oninput=T.oninput=render;
+  D.onchange=P.onchange=T.onchange=save;
+  buttons.forEach((btn,i)=>btn.onclick=()=>{P.value=i*D.value/2;if(!i)T.value=0;render();save()});
+  restore(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals',e=>{const globals=e.detail?.globals;if(globals&&'widgetState' in globals)restore(globals.widgetState)});
+  new ResizeObserver(render).observe(svg);
+})();
+</script>
+<div class="hint"><strong id="finding">Both feet down</strong><p id="explain"></p></div>
+</div>
+<h2>Work it out by hand</h2>
+<aside>Use degree mode. Look from the side so the two hips line up. Each thigh and shank measures 80 mm in this sketch. Both shanks stay vertical to keep the soles flat.</aside>
+<div class="notes">
+<article><span class="eyebrow">01 / Position</span><h3>Find the midpoint</h3>
+<p>Mark the ankles at 0 and <span data-fill="d"></span> mm. With equal shanks, the knees must be level at touchdown. Equal thighs then form an isosceles triangle. Its tip sits halfway between the feet.</p>
+<div class="math" id="calc1"></div>
+<p>The pelvis can move. Its position follows from the two equal sides.</p></article>
+<article><span class="eyebrow">02 / Triangle</span><h3>Find each thigh angle</h3>
+<p>Drop a vertical line from the hip. Each half of the triangle has a hypotenuse of 80 mm. Divide the horizontal side by 80 and take inverse sine.</p>
+<div class="math" id="calc2"></div>
+<p>As the thighs spread, the pelvis drops by 80 − 80 cos θ. The shanks add the same height throughout.</p></article>
+<article><span class="eyebrow">03 / Rotation</span><h3>Account for pelvis tilt</h3>
+<p>A hip measures the thigh angle relative to the pelvis. Positive tilt β leans the top of the pelvis back. The knee cancels the thigh’s angle from vertical.</p>
+<div class="math" id="calc3"></div>
+<p>Try changing tilt. The hip angles change while the feet stay put because both hips share a pivot in this side view.</p></article>
+</div>
+<details><summary>Why does the right foot hover with the pelvis fixed?</summary>
+<p>The vertical part of a thigh with horizontal reach x is √(80² − x²). With the left foot anchored, subtract the right thigh’s vertical reach from the left one to find the gap. The equal shank lengths cancel.</p>
+<div class="math" id="calc4"></div>
+<p>Move the pelvis forward until the two reaches match. The slider stops at touchdown because moving farther with these assumptions would put the right sole below the floor.</p></details>
+<details><summary>How does this relate to our Walk animation?</summary>
+<p>In the saved Walk, right hip pitch and knee go from −20° and +20° to +35° and −35°. Those pairs cancel in the simple upright side view. When the pelvis pitches, include its angle in the sum that keeps the shank vertical.</p>
+<p>Here “ahead” measures the final gap between ankle axes along the direction of travel. If the right foot starts 20 mm behind the left and lands 30 mm ahead, it travels 50 mm relative to the planted foot.</p>
+<p>This sketch isolates the landing pose. On the robot, hip and ankle roll affect clearance, the axes have offsets, and the left and right servo signs differ. For the full 3D calculation, express both soles relative to the pelvis and then find the right sole relative to the left using inverse(Tₗ) × Tᵣ. Check balance and contact separately.</p></details>
+<footer><span>Idealised landing geometry</span><span>Geometric angles only · no servo calibration</span></footer>
+</main>
+<script>
+const lab=document.getElementById('bp-step-lab'),el=id=>document.getElementById(id);
+const n=x=>String(+x.toFixed(2)).replace('-','−');
+lab.addEventListener('geometry',event=>{
+ const {d,p,t,h,gap,l,r}=event.detail,half=d/2,theta=Math.asin(half/80)*180/Math.PI;
+ el('distance').textContent=d+' mm';
+ document.querySelector('[data-fill=d]').textContent=d;
+ el('finding').textContent=gap>0?'Right foot in the air':'Both feet down';
+ el('explain').textContent=gap>0?
+  'The right foot reaches the target but still has '+n(gap)+' mm of clearance. Move the pelvis another '+n(half-p)+' mm forward to land.':
+  'The pelvis moved '+n(p)+' mm forward and dropped '+n(160-h)+' mm. '+(t?'Tilting it changes the hip angles while keeping the thighs in place.':'Select Fixed pelvis to see what happens if it stays over the left foot.');
+ el('calc1').innerHTML='At touchdown<br><strong>p = '+d+' ÷ 2 = '+n(half)+' mm</strong><br>Current p = '+n(p)+' mm';
+ el('calc2').innerHTML='At touchdown<br>sin θ = '+n(half)+' ÷ 80<br><strong>θ = sin⁻¹('+half/80+') = '+n(theta)+'°</strong>';
+ el('calc3').innerHTML='Current right leg, β = '+n(t)+'°<br>Hip = '+n(r)+'° − ('+n(t)+'°)<br><strong>Hip ≈ '+n(r-t)+'°</strong><br>Knee ≈ '+n(-r)+'°';
+ el('calc4').innerHTML='Left reach = '+n(p)+' mm<br>Right reach = '+d+' − '+n(p)+' = '+n(d-p)+' mm<br>Gap = √(80² − '+n(p)+'²) − √(80² − '+n(d-p)+'²)<br><strong>Gap ≈ '+n(gap)+' mm</strong>';
+});
+el('bp-p').dispatchEvent(new Event('input'));
+</script>
+</body>
+</html>

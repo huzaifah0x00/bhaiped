@@ -1,0 +1,123 @@
+<section id="bp-step-lab">
+  <style>
+    #bp-step-lab {--leftLeg:var(--viz-series-1);--rightLeg:var(--viz-series-2);--guide:color-mix(in srgb,var(--foreground) 42%,transparent);font-variant-numeric:tabular-nums;container-type:inline-size}
+    #bp-step-lab .bp-layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);align-items:center;gap:20px}
+    #bp-step-lab .bp-drawing {width:100%;display:block;overflow:visible}
+    #bp-step-lab .bp-fields {display:grid;gap:16px;min-width:0}
+    #bp-step-lab .bp-pair {display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+    #bp-step-lab .bp-results {display:grid;gap:6px}
+    #bp-step-lab .bp-fields output {font-weight:500}
+    #bp-step-lab .bp-modes {display:flex;flex-wrap:wrap;gap:6px}
+    #bp-step-lab .bp-left {color:color-mix(in srgb,var(--leftLeg) 76%,var(--foreground))}
+    #bp-step-lab .bp-right {color:color-mix(in srgb,var(--rightLeg) 76%,var(--foreground))}
+    @container (max-width:600px) { #bp-step-lab .bp-layout {grid-template-columns:100%;gap:12px} }
+  </style>
+  <div class="bp-layout">
+    <svg class="bp-drawing" role="img" aria-label="Side view of two 80 mm thighs and 80 mm shanks with the left foot fixed" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="bp-fields">
+      <div class="bp-modes" role="group" aria-label="Pelvis position">
+        <button type="button" class="btn" data-at="0">Fixed pelvis</button>
+        <button type="button" class="btn" data-at="1">Both feet down</button>
+      </div>
+      <label class="form-label">
+        <span class="bp-pair"><span>Right foot ahead</span><output id="bp-do"></output></span>
+        <input class="form-range" type="range" id="bp-d" min="15" max="60" step="1" value="30">
+      </label>
+      <label class="form-label">
+        <span class="bp-pair"><span>Pelvis forward</span><output id="bp-po"></output></span>
+        <input class="form-range" type="range" id="bp-p" min="0" max="15" step=".5" value="15">
+      </label>
+      <label class="form-label">
+        <span class="bp-pair"><span>Pelvis tilt back</span><output id="bp-to"></output></span>
+        <input class="form-range" type="range" id="bp-t" min="-20" max="20" value="0">
+      </label>
+      <div class="bp-results" aria-live="polite"></div>
+      <div>
+        <table class="table table-sm">
+          <thead><tr><th>Side view</th><th class="text-end bp-left">Left</th><th class="text-end bp-right">Right</th></tr></thead>
+          <tbody id="bp-angles"></tbody>
+        </table>
+        <div class="text-small text-muted">Geometric angles · positive forward</div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(()=>{
+  const root=document.getElementById('bp-step-lab'), get=s=>root.querySelector(s);
+  const D=get('#bp-d'),P=get('#bp-p'),T=get('#bp-t'),svg=get('svg'),buttons=[...root.querySelectorAll('button')];
+  const fmt=n=>String(+n.toFixed(2)).replace('-','−'), deg=n=>fmt(n)+'°', mm=n=>fmt(n)+' mm';
+  function draw(d,p,t,h,gap,l,r){
+    const w=svg.clientWidth;
+    if(!w)return;
+    const s=Math.min(2.15,w/182), floor=83+160*s, bottom=floor+58;
+    svg.style.height=bottom+'px';
+    const x=w/2-15*s-Math.max(0,99-w/2+(d-15)*s), a=x+p*s, b=x+d*s, y=floor-h*s, z=floor-gap*s;
+    const ink='var(--foreground)',bg='var(--background)',soft='var(--guide)',left='var(--leftLeg)',right='var(--rightLeg)';
+    const line=(x1,y1,x2,y2,c=soft,n=1,dash='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${n}" stroke-linecap="round" stroke-dasharray="${dash||'none'}"/>`;
+    const circle=(x,y,r,c,fill=bg,n=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${c}" stroke-width="${n}"/>`;
+    const txt=(x,y,label,align='middle',c=ink,size=12)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="500" fill="${c}" text-anchor="${align}">${label}</text>`;
+    const joint=(x,y,c)=>circle(x,y,9,c,bg,3)+circle(x,y,3,c,c);
+    const link=(x,y,u,v,c)=>line(x,y,u,v,c,12)+line(x,y,u,v,'color-mix(in srgb,'+bg+' 34%,transparent)',3);
+    const leg=(u,v,c)=>link(a,y,u,v-80*s,c)+link(u,v-80*s,u,v-7,c)+joint(u,v-80*s,c)+
+      `<path d="M${u-9} ${v}v-8q0-5 5-5h7l6 6h4v7Z" fill="${c}"/>`+circle(u,v-6,2.7,bg);
+    const guide=(u,v,side,label,value,c)=>{
+      const edge=side<0?10:w-10;
+      return line(u+side*13,v,edge,v,c,1)+txt(edge,v-9,label,side<0?'start':'end',ink,12)+txt(edge,v+19,value,side<0?'start':'end',ink,14);
+    };
+    const radius=64;
+    function arc(angle,c){
+      const q=angle*Math.PI/180;
+      return `<path d="M${a} ${y+radius} A${radius} ${radius} 0 0 ${q>0?0:1} ${a+radius*Math.sin(q)} ${y+radius*Math.cos(q)}" fill="none" stroke="${c}" stroke-width="2.5"/>`;
+    }
+    let art=`<defs><pattern id="bp-grid" width="${10*s}" height="${10*s}" x="${x}" y="${floor}" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="${soft}" opacity=".5"/></pattern></defs>
+      <rect x="0" y="0" width="${w}" height="${floor}" fill="url(#bp-grid)"/>`;
+    art+=line(4,floor,w-4,floor,ink,1.4)+line(a,y,a,floor,soft,1.3,'4 5')+line(b,z,b,floor,right,1.4,'3 3');
+    art+=line(x,y+5,x,43,soft,1,'3 3')+line(x,42,a,42,ink,1.3)+line(x,38,x,46,ink)+line(a,38,a,46,ink);
+    art+=txt((x+a)/2,27,'Pelvis  +'+mm(p),'middle',ink,13);
+    art+=line(x,y-1,x,floor-3,soft,1,'4 4')+line(a-56,y,a+56,y,soft,1,'4 4');
+    art+=line(x,floor-80*s,a,floor-80*s,left,1.3,'3 3')+line(a,z-80*s,b,z-80*s,right,1.3,'3 3');
+    if(b-a>18)art+=line(a,z-80*s-7,a+7,z-80*s-7)+line(a+7,z-80*s-7,a+7,z-80*s);
+    art+=leg(x,floor,left)+leg(b,z,right)+arc(l,left)+arc(r,right);
+    art+=`<g transform="translate(${a} ${y}) rotate(${-t})"><rect x="-42" y="-17" width="84" height="19" rx="5" fill="${ink}"/><rect x="-29" y="-24" width="58" height="8" rx="2" fill="${ink}"/>${circle(-33,-8,2,bg,bg)}${circle(33,-8,2,bg,bg)}</g>`+joint(a,y,ink);
+    art+=guide(x,floor-80*s,-1,'Left thigh',deg(l),left)+guide(b,z-80*s,1,'Right thigh',deg(r),right);
+    art+=txt(x-19,floor-9,'Left · fixed','end')+txt(b+19,z-9,'Right','start');
+    art+=line(x,floor+7,x,floor+26)+line(b,floor+7,b,floor+26)+line(x,floor+20,b,floor+20,ink,1.2);
+    for(const [u,sign] of [[x,1],[b,-1]])art+=line(u,floor+20,u+sign*5,floor+17,ink)+line(u,floor+20,u+sign*5,floor+23,ink);
+    art+=txt((x+b)/2,floor+44,mm(d),'middle',ink,14);
+    svg.innerHTML=art;
+  }
+  function render(){
+    const d=+D.value,p=+P.value,t=+T.value;
+    const rise=x=>Math.sqrt(80**2-x**2),angle=x=>Math.asin(x/80)*180/Math.PI;
+    const l=-angle(p),r=angle(d-p),h=80+rise(p),gap=rise(p)-rise(d-p);
+    for (const [el,v] of [[D,mm(d)],[P,mm(p)],[T,deg(t)]]){
+      get('#'+el.id+'o').textContent=v;
+      el.setAttribute('aria-valuetext',v);
+    }
+    buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',p===i*d/2&&(!i?t===0:true)));
+    get('.bp-results').innerHTML=`<div class="bp-pair"><span>Right foot clearance</span><b>${mm(gap)}</b></div><div class="bp-pair"><span>Pelvis drop</span><output>${mm(160-h)}</output></div>`;
+    get('#bp-angles').innerHTML=[['Hip pitch',l-t,r-t],['Knee',-l,-r]].map(([k,v,u])=>`<tr><td>${k}</td><td class="text-end">${deg(v)}</td><td class="text-end">${deg(u)}</td></tr>`).join('');
+    draw(d,p,t,h,gap,l,r);
+    root.dispatchEvent(new CustomEvent('geometry',{detail:{d,p,t,h,gap,l,r}}));
+  }
+  function save(){
+    window.openai?.setWidgetState?.({modelContent:{stepMm:+D.value,pelvisMm:+P.value,tiltDeg:+T.value},privateContent:null})?.catch(()=>{});
+  }
+  function restore(state){
+    const v=state?.modelContent;
+    D.value=Number.isFinite(v?.stepMm)?v.stepMm:30;
+    P.max=D.value/2;
+    P.value=Number.isFinite(v?.pelvisMm)?v.pelvisMm:+P.max;
+    T.value=Number.isFinite(v?.tiltDeg)?v.tiltDeg:0;
+    render();
+  }
+  D.oninput=()=>{const fraction=P.value/P.max;P.max=D.value/2;P.value=fraction*P.max;render()};
+  P.oninput=T.oninput=render;
+  D.onchange=P.onchange=T.onchange=save;
+  buttons.forEach((btn,i)=>btn.onclick=()=>{P.value=i*D.value/2;if(!i)T.value=0;render();save()});
+  restore(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals',e=>{const globals=e.detail?.globals;if(globals&&'widgetState' in globals)restore(globals.widgetState)});
+  new ResizeObserver(render).observe(svg);
+})();
+</script>
