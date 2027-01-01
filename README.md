@@ -30,7 +30,7 @@ Open the printed localhost URL in Chrome or Chromium. Adjust joints in **On stan
 
 ## Firmware
 
-1. For the v6 ankle-roll v3 build, print both PETG plates in OrcaSlicer using the [v6 ankle-roll v3 project](print/README.md#v6-ankle-roll-v3-plates-2026-11-29-petg). Use two MG996R ankle servos and six MG90S hip/knee servos. See the [CAD index](cad/README.md) for designs by revision.
+1. For the final v7 build, print the PETG frame in OrcaSlicer using the [v7 print projects](print/README.md) with eight metal-gear MG996R servos. See the [CAD index](cad/README.md) for STEP files and archived revisions.
 2. Connect both PCA9685 boards to SDA 21 / SCL 22, at `0x40` (address pads open) and `0x41` (A0 bridged). Use a separate servo supply on V+ with common ground. Left leg uses `0x40` channels 0–3; right leg uses `0x41` channels 0–3, ordered hip roll, hip pitch, knee, ankle roll. Firmware keeps logical IDs 8–11 for the right leg and existing calibration. Both boards boot with outputs off. (Wiring updated 2026-12-29.)
 3. Support the robot before powering or flashing it. From the repo root, flash the ESP32 over USB:
 

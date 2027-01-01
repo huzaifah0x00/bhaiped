@@ -1,4 +1,4 @@
-"""Export the v7 assembly and clearance-revised hip links into the shared MuJoCo model.
+"""Export the final v7 assembly STEP into the shared MuJoCo model.
 
 Run from the firmware directory with FreeCAD: freecadcmd sim/cad_to_meshes.py
 """
@@ -12,27 +12,17 @@ import MeshPart
 import Part
 
 here = Path(__file__).resolve().parent
-cad = here.parents[1] / "cad" / "bp v7"
+cad = here.parents[1] / "cad" / "v7"
 out = here / "meshes"
 out.mkdir(exist_ok=True)
 doc = App.newDocument()
-Import.insert(str(cad / 'Robot Assembly.STEP'), doc.Name)
+Import.insert(str(cad / "bhaiped-v7.step"), doc.Name)
 parts = {}
 for obj in doc.Objects:
     if obj.TypeId == 'Part::Feature':
         shape = obj.Shape.copy()
         shape.Placement = obj.getGlobalPlacement().multiply(obj.Placement.inverse()).multiply(shape.Placement)
         parts[int(obj.Name.removeprefix('Part__Feature') or 0)] = shape
-
-# The clearance revision uses the same local coordinates as the original thigh link.
-replacement = Part.read(str(cad / "hip_ankle_link_pitch_clearance.step"))
-if not replacement.isValid() or len(replacement.Solids) != 1:
-    raise ValueError("Expected one valid solid in the revised hip link")
-for number in (55, 57):
-    obj = doc.getObject(f"Part__Feature{number:03d}")
-    updated = replacement.copy()
-    updated.Placement = obj.getGlobalPlacement().multiply(updated.Placement)
-    parts[number] = updated
 
 
 def vector(p):

@@ -1,5 +1,5 @@
 <mujoco model="bhaiped-v7">
-  <!-- CAD source: cad/bp v7/Robot Assembly.STEP. Hip links: hip_ankle_link_pitch_clearance.step. Mass and inertia are estimates. -->
+  <!-- CAD source: cad/v7/bhaiped-v7.step. Mass and inertia are estimates. -->
   <compiler meshdir="meshes" />
   <option timestep="0.0005" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="5" />
   <statistic center="0 0 0.08" extent="0.35" />

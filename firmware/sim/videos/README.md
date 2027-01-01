@@ -11,7 +11,7 @@ Every video covers firmware t = 0 to 15 s: straight legs, the crouch, then left 
 (7.5-9.5 s), left (10-12 s) and right (12.5-14.5 s). All are 1280x720 at 30 fps. Each frame shows the firmware
 time and phase. The floor checker is 1 cm.
 
-The robot is drawn with its CAD parts (`sim/meshes/`, from `cad/bp v6 - MG996R.step` via `sim/cad_to_meshes.py`):
+The robot is drawn with its CAD parts (`sim/meshes/`, from `cad/archive/bhaiped-v6-hip-roll.step` via `sim/cad_to_meshes.py`):
 orange = printed PLA, dark = servos, white = servo horns and MG996R arms, teal = TPU soles. They are visual only;
 the physics still uses the mass.py inertials and box soles. The red/blue dots trace the left/right ankle axis over
 the last 2.6 s. The ankle sits inside the CAD brackets, so the dots are drawn on top of the image (not hidden by
